@@ -1,8 +1,8 @@
 import { moveTop, keepIn, circleRect, bump, unit, rand, pick, nearest, dist, steer, TAU, R } from '../lib.js';
 const BOX = [{ x: 380, y: 230, w: 130, h: 130 }, { x: 1090, y: 230, w: 130, h: 130 }, { x: 380, y: 560, w: 130, h: 130 }, { x: 1090, y: 560, w: 130, h: 130 }, { x: 720, y: 400, w: 160, h: 110 }];
 export default {
-  id: 'bomb', name: 'Forró krumpli', cat: 'vs', kind: 'harc', bg: '#e23b4e', time: 85,
-  how: 'Ketyeg a bomba! Érj hozzá valakihez, és add tovább, mielőtt robban.',
+  id: 'bomb', name: 'Detonátor', cat: 'vs', kind: 'harc', bg: '#26090f', time: 85,
+  how: 'Ketyeg. Érj hozzá valakihez, és add tovább, mielőtt nálad robban.',
   pad: { kind: 'stick', a: 'Vetődés', b: '' },
   create(g) {
     const n = g.P.length; let bombs = [], pause = 1;

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, viewport-fit=cover">
-<title>Firkaliga</title>
+<title>Kontúr</title>
 <link rel="icon" href="./icon.svg">
 <link rel="stylesheet" href="./base.css">
 <link rel="stylesheet" href="./editor.css">
@@ -13,32 +13,31 @@
 <div id="view"><div id="stage">
   <canvas id="cv"></canvas>
   <section id="lobby" hidden>
-    <h1 aria-label="Firkaliga"></h1>
-    <p class="lead">Rajzold meg a karaktered, és küldd harcba!</p>
-    <h2 class="hvs">Egymás ellen</h2><div id="vs" class="tiles"></div>
-    <h2 class="hco">Együtt</h2><div id="co" class="tiles"></div>
+    <h1>Kontúr</h1>
+    <nav id="modes" aria-label="Játékmódok"></nav>
+    <div id="info"><p id="kind"></p><p id="how"></p><button id="start" class="cta">Indítás</button></div>
     <aside id="join" class="wait">
       <div id="qr"></div>
-      <p><span id="jt">Telefonos csatlakozás előkészítése…</span> <b id="url"></b></p>
       <strong id="code"></strong>
+      <p><span id="jt">Telefonos csatlakozás előkészítése…</span> <b id="url"></b></p>
     </aside>
     <div id="tools">
-      <button data-c="bot+">Új bot</button><button data-c="bot-">Bot el</button><button id="other">Másik szoba</button><button id="full">Teljes képernyő</button>
+      <button data-c="bot+">Új bot</button><button data-c="bot-">Bot el</button><button id="tw" data-c="twists" title="Meglepetésszabályok egyes menetekben">Csavarok</button><button id="other">Másik szoba</button><button id="full">Teljes képernyő</button>
     </div>
-    <div id="local"></div>
+    <div id="squad" aria-label="Játékosok"></div>
     <p id="hint" role="status"></p>
   </section>
   <header id="hud" hidden><div id="chipsL"></div><div id="clock"></div><div id="chipsR"></div></header>
-  <section id="intro" hidden><div class="ic"></div><h2></h2><p class="how"></p><p class="ctl"></p><div class="n"></div></section>
+  <section id="intro" hidden><div class="n"></div><h2></h2><p class="how"></p><p class="ctl"></p><p class="twist"></p></section>
   <section id="result" hidden></section>
   <button id="quit" hidden>Kilépés</button>
   <button id="snd" aria-pressed="false">Hang be</button>
   <p id="net" role="alert" hidden>Megszakadt a kapcsolat, újracsatlakozás…</p>
 </div></div>
 <dialog id="dlg"><form method="dialog"><h2>Csatlakozás másik szobához</h2><p>Így két külön helyen lévő képernyő is ugyanazt a játékot mutatja. A szoba addig él, amíg a másik képernyőn nyitva van a játék.</p><input id="rc" maxlength="4" autocomplete="off" aria-label="Szobakód" placeholder="KÓD"><div><button value="ok">Belépés</button><button value="no">Mégse</button></div></form></dialog>
-<dialog id="edit"><input id="name" maxlength="12" autocomplete="off" placeholder="Hogy hívnak?" aria-label="Név"><div class="easel"><canvas id="art" width="600" height="600"></canvas><p id="tip">Rajzolj neki arcot, hajat, bármit!</p></div><div id="inks" role="group" aria-label="Szín"></div><div class="row"><button id="size"></button><button id="shape">Alak</button><button id="undo">Vissza</button><button id="rnd">Véletlen</button></div><button class="go" id="ready">Kész</button></dialog>
+<dialog id="edit"><input id="name" maxlength="12" autocomplete="off" placeholder="Hogy hívnak?" aria-label="Név"><div class="easel"><canvas id="art" width="600" height="600"></canvas><p id="tip">Rajzold meg a jeled</p></div><div id="inks" role="group" aria-label="Szín"></div><div class="row"><button id="size"></button><button id="shape">Alak</button><button id="undo">Vissza</button><button id="rnd">Véletlen</button></div><button class="go" id="ready">Kész</button></dialog>
 <div id="touch" hidden><div id="tz"><div id="tbase"><div id="tknob"></div></div></div><button id="tb"></button><button id="ta"></button></div>
-<div id="phone" hidden><h2>Hol megy a játék?</h2><p>Ha egy másik képernyőn, ez a telefon lesz a kontroller. Egyedül itt is játszhatsz, ehhez fordítsd fekvőre!</p><a href="./play.html">Van szobakódom</a><button>Ezen a telefonon játszom</button></div>
+<div id="phone" hidden><h2>Hol megy a játék?</h2><p>Ha egy másik képernyőn, ez a telefon lesz a kontroller. Egyedül itt is játszhatsz, ehhez fordítsd fekvőre.</p><a href="./play.html">Van szobakódom</a><button>Ezen a telefonon játszom</button></div>
 <script type="module" src="./screen.js"></script>
 </body>
 </html>

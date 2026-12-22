@@ -2,8 +2,8 @@ import { moveTop, keepIn, bump, unit, rand, nearest, dist, steer, angDiff, TAU, 
 const K = { s: { hp: 2, r: 28, v: 95 }, f: { hp: 1, r: 22, v: 185 }, t: { hp: 9, r: 50, v: 60 }, b: { hp: 55, r: 95, v: 37 } };
 const WAVES = 5;
 export default {
-  id: 'horde', name: 'Radírinvázió', cat: 'coop', kind: 'közös túlélés', bg: '#0f8f8a', time: 0,
-  how: `Védjétek meg a szívet ${WAVES} hullámon át! Az elesett társ mellé állva fel lehet éleszteni.`,
+  id: 'horde', name: 'Ostrom', cat: 'coop', kind: 'túlélés', bg: '#1b1326', time: 0,
+  how: `Védjétek meg a magot ${WAVES} hullámon át! Állj az elesett társad mellé, és feléled.`,
   pad: { kind: 'stick', a: 'Lövés', b: 'Vetődés' },
   create(g) {
     const n = g.P.length, heart = { x: 800, y: 450, r: 60, hp: 15 }; let wave = 0, queue = [], es = [], bs = [], id = 1, wait = 1.5, sp = 0, kills = 0;
@@ -13,7 +13,7 @@ export default {
     const up = () => g.P.filter((p) => !p.down);
     return {
       step(dt) {
-        if (!queue.length && !es.length) { if (wave >= WAVES) return g.finish(true, `Megvédtétek a szívet, ${kills} radírt győztetek le.`); if ((wait -= dt) <= 0) { next(); wait = 3; g.P.forEach((p) => { p.hp = Math.min(4, p.hp + 2); if (p.down) { p.down = 0; p.inv = 2; } }); } }
+        if (!queue.length && !es.length) { if (wave >= WAVES) return g.finish(true, `Megvédtétek a magot, ${kills} támadó esett el.`); if ((wait -= dt) <= 0) { next(); wait = 3; g.P.forEach((p) => { p.hp = Math.min(4, p.hp + 2); if (p.down) { p.down = 0; p.inv = 2; } }); } }
         if (queue.length && (sp -= dt) <= 0) { spawn(queue.pop()); sp = Math.max(0.18, 0.95 - wave * 0.08 - n * 0.07); }
         for (const p of g.P) {
           for (const k of ['cd', 'dc', 'inv']) p[k] = Math.max(0, p[k] - dt);
@@ -27,7 +27,7 @@ export default {
           const d = K[e.k], prey = nearest(e, up()), t = prey && (e.k === 'f' || dist(e, prey) < 230) ? prey : heart, [x, y] = unit(t.x - e.x, t.y - e.y);
           e.vx += (x * d.v - e.vx) * Math.min(1, 5 * dt); e.vy += (y * d.v - e.vy) * Math.min(1, 5 * dt); e.x += e.vx * dt; e.y += e.vy * dt; e.hit = Math.max(0, e.hit - dt);
           if (e.k === 'b' && Math.random() < dt * 0.4) { es.push({ ...e, i: id++, k: 'f', r: 22, hp: 1, x: e.x + 40, hit: 0 }); }
-          if (dist(e, heart) < e.r + heart.r) { if (e.k === 'b') { heart.hp -= dt * 0.7; } else { e.hp = 0; heart.hp--; g.fx('boom', e.x, e.y); } if (heart.hp <= 0) return g.finish(false, `A ${wave}. hullámban kiradírozták a szívet.`); }
+          if (dist(e, heart) < e.r + heart.r) { if (e.k === 'b') { heart.hp -= dt * 0.7; } else { e.hp = 0; heart.hp--; g.fx('boom', e.x, e.y); } if (heart.hp <= 0) return g.finish(false, `A ${wave}. hullámban kioltották a magot.`); }
           for (const p of up()) if (!p.inv && dist(p, e) < p.r + e.r) { p.hp--; p.inv = 0.9; const [a, b] = unit(p.x - e.x, p.y - e.y); p.vx += a * 800; p.vy += b * 800; g.fx('hit', p.x, p.y, p.i); g.buzz(p, 150); if (p.hp <= 0) { p.down = 1; p.rev = 0; g.fx('boom', p.x, p.y, p.i); } }
         }
         for (let i = 0; i < es.length; i++) for (let j = i + 1; j < es.length; j++) bump(es[i], es[j], 0, es[i].r, es[j].r);
@@ -36,7 +36,7 @@ export default {
         if (!up().length && n > 1) g.finish(false, `A ${wave}. hullámban mindenki elesett.`);
       },
       pl: (p) => ({ a: +p.dir.toFixed(2), v: p.inv ? 1 : 0, hp: p.hp, dn: p.down ? 1 : 0, rv: +p.rev.toFixed(2) }),
-      snap: () => ({ o: bs.map((b) => ({ i: b.i, x: R(b.x), y: R(b.y), r: b.r, c: b.o.i })), e: es.map((e) => ({ i: e.i, x: R(e.x), y: R(e.y), r: e.r, k: e.k, h: e.hit ? 1 : 0 })), hh: Math.ceil(heart.hp), hud: wave ? `${wave}/${WAVES}. hullám` : 'Készüljetek!' }),
+      snap: () => ({ o: bs.map((b) => ({ i: b.i, x: R(b.x), y: R(b.y), r: b.r, c: b.o.i })), e: es.map((e) => ({ i: e.i, x: R(e.x), y: R(e.y), r: e.r, k: e.k, h: e.hit ? 1 : 0 })), hh: Math.ceil(heart.hp), hud: wave ? `${wave}/${WAVES}. hullám` : 'Készüljetek' }),
       bot(p) {
         const dn = nearest(p, g.P.filter((q) => q.down)); const e = [...es].sort((a, b) => dist(a, heart) + dist(a, p) - dist(b, heart) - dist(b, p))[0];
         if (dn && dist(p, dn) > 70 && !(e && dist(p, e) < 160)) { steer(p, dn.x, dn.y, 0.9); return; }

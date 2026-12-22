@@ -1,7 +1,8 @@
-// Közös modul: a szerver (botok, ellenőrzés) és a böngésző (rajzolás) is ezt használja.
-export const COLORS = ['#ff4040', '#2f7bff', '#ffc21a', '#12b76a', '#a04bff', '#ff7f1f', '#ff6ab8', '#10bccb'];
-export const COLOR_NAMES = ['piros', 'kék', 'sárga', 'zöld', 'lila', 'narancs', 'rózsaszín', 'türkiz'];
-export const INKS = ['#1d1b4c', '#ffffff', '#ff4040', '#ffc21a', '#12b76a', '#2f7bff', '#ff6ab8', '#8a5a3c'];
+// Közös modul: a motor (botok, ellenőrzés) és a megjelenítés is ezt használja.
+export const COLORS = ['#ff4b3e', '#3f8cff', '#ffb91a', '#22d38c', '#a274ff', '#eef0ea', '#ff62a8', '#2ad4e8'];
+/** Rajzszínek: a 0. a fehér fény, az 1. a test sötétje, tehát kivágásra való. */
+export const INKS = ['#ffffff', '#0a0d13', '#ff4b3e', '#ffb91a', '#22d38c', '#3f8cff', '#ff62a8', '#8c96aa'];
+export const INK_NAMES = ['Fehér', 'Kivágás', 'Piros', 'Sárga', 'Zöld', 'Kék', 'Rózsaszín', 'Acél'];
 export const SHAPES = 5;
 const MAX_POINTS = 2500;
 
@@ -29,85 +30,35 @@ export function cleanArt(a) {
   return { s: Number.isInteger(a.s) && a.s >= 0 && a.s < SHAPES ? a.s : 0, l: cleanStrokes(a.l) };
 }
 
-const arc = (cx, cy, rx, ry, a0, a1, n = 10) => {
-  const p = [];
-  for (let i = 0; i <= n; i++) {
-    const a = a0 + ((a1 - a0) * i) / n;
-    p.push(Math.round(cx + Math.cos(a) * rx), Math.round(cy + Math.sin(a) * ry));
-  }
-  return p;
-};
-const TAU = Math.PI * 2;
+/** Véletlen jel: középre tükrözött, éles vonalú maszk. */
 export function randomArt(rnd = Math.random) {
-  const pick = (a) => a[Math.floor(rnd() * a.length)];
-  const eyes = pick([
-    [[1, 24, 78, 92, 79, 92], [1, 24, 122, 92, 123, 92], [0, 10, 82, 94, 83, 94], [0, 10, 118, 94, 119, 94]],
-    [[1, 30, 100, 88, 101, 88], [0, 13, 104, 90, 105, 90]],
-    [[0, 6, 68, 84, 88, 94, 68, 102], [0, 6, 132, 84, 112, 94, 132, 102]],
-    [[1, 20, 76, 94, 77, 94], [1, 30, 122, 90, 123, 90], [0, 8, 78, 95, 79, 95], [0, 13, 124, 92, 125, 92]],
-    [[0, 13, 78, 92, 79, 92], [0, 13, 122, 92, 123, 92], [0, 6, 64, 72, 88, 80], [0, 6, 136, 72, 112, 80]],
-  ]);
-  const mouth = pick([
-    [[0, 6, ...arc(100, 116, 22, 14, 0, Math.PI)]],
-    [[0, 6, 78, 126, 122, 126], [1, 7, 88, 130, 88, 136], [1, 7, 110, 130, 110, 136]],
-    [[0, 18, 96, 126, 104, 126], [2, 9, 98, 130, 103, 130]],
-    [[0, 6, 78, 128, 86, 120, 94, 128, 102, 120, 110, 128, 120, 120]],
-    [[0, 6, ...arc(100, 134, 18, 10, Math.PI, TAU)]],
-  ]);
-  const extra = pick([
-    [[0, 8, 74, 48, 60, 20], [0, 8, 126, 48, 140, 20], [3, 15, 60, 18, 61, 18], [3, 15, 140, 18, 141, 18]],
-    [[3, 13, 66, 48, 66, 18, 84, 36, 100, 12, 116, 36, 134, 18, 134, 48, 66, 48]],
-    [[0, 7, 80, 44, 70, 16], [0, 7, 92, 42, 90, 10], [0, 7, 106, 42, 110, 10], [0, 7, 118, 44, 130, 16]],
-    [[0, 22, 74, 38, 126, 38], [0, 22, 78, 20, 122, 20], [2, 6, 72, 46, 128, 46]],
-    [[1, 13, 62, 58, 50, 24, 78, 46], [1, 13, 138, 58, 150, 24, 122, 46]],
-    [[4, 9, 100, 44, 100, 20], [4, 13, 100, 24, 78, 12], [4, 13, 100, 24, 122, 12]],
-  ]);
-  return { s: Math.floor(rnd() * SHAPES), l: [...extra, ...eyes, ...mouth] };
+  const pick = (a) => a[Math.floor(rnd() * a.length)], both = (l) => l.flatMap((s) => [s, [s[0], s[1], ...s.slice(2).map((v, i) => (i % 2 ? v : 200 - v))]]);
+  const eyes = pick([[[0, 9, 60, 90, 88, 104]], [[0, 7, 62, 88, 88, 104, 64, 104, 62, 88]], [[0, 12, 74, 92, 74, 106]], [[0, 8, 64, 98, 86, 98], [0, 5, 64, 84, 86, 84]]]);
+  const crest = pick([[[0, 7, 100, 48, 82, 70]], [[0, 6, 70, 60, 92, 78]], [[0, 7, 96, 46, 96, 76]], []]);
+  const low = pick([[[0, 7, 100, 122, 84, 138]], [[0, 6, 78, 130, 94, 130]], [[0, 6, 86, 120, 86, 142]], [[0, 5, 80, 122, 100, 130, 80, 138]], []]);
+  return { s: Math.floor(rnd() * SHAPES), l: [...both(crest), ...both(eyes), ...both(low)] };
 }
 
 // --- csak böngésző ---
-export function bodyPath(ctx, s, j = () => 0) {
-  ctx.beginPath();
-  if (s === 1) {
-    ctx.moveTo(44 + j(), 52 + j()); ctx.lineTo(156 + j(), 46 + j()); ctx.lineTo(160 + j(), 160 + j()); ctx.lineTo(40 + j(), 164 + j());
-  } else if (s === 2) {
-    ctx.moveTo(100 + j(), 30 + j()); ctx.quadraticCurveTo(112, 34, 172 + j(), 150 + j());
-    ctx.quadraticCurveTo(176, 166, 160, 168); ctx.lineTo(40 + j(), 168 + j()); ctx.quadraticCurveTo(22, 164, 30 + j(), 148 + j());
-  } else if (s === 3) {
-    ctx.moveTo(42 + j(), 168 + j()); ctx.lineTo(42 + j(), 100); ctx.bezierCurveTo(42, 18 + j(), 158, 18 + j(), 158, 100);
-    ctx.lineTo(158 + j(), 168 + j()); ctx.lineTo(138, 152 + j()); ctx.lineTo(119, 168 + j()); ctx.lineTo(100, 152 + j()); ctx.lineTo(81, 168 + j()); ctx.lineTo(62, 152 + j());
-  } else if (s === 4) {
-    for (let i = 0; i < 16; i++) {
-      const a = (i / 16) * TAU, r = i % 2 ? 58 : 76;
-      ctx[i ? 'lineTo' : 'moveTo'](100 + Math.cos(a) * r + j(), 104 + Math.sin(a) * r + j());
-    }
-  } else {
-    ctx.moveTo(100 + j(), 40 + j()); ctx.bezierCurveTo(150 + j(), 38, 170, 80 + j(), 164, 116 + j());
-    ctx.bezierCurveTo(160, 160 + j(), 130 + j(), 170, 98, 168 + j()); ctx.bezierCurveTo(56, 168, 34 + j(), 146, 36, 108 + j());
-    ctx.bezierCurveTo(36, 72 + j(), 60, 42 + j(), 100, 40);
-  }
-  ctx.closePath();
-}
-export function strokeLines(ctx, lines, j = () => 0, override) {
+const HULL = [
+  [[100, 34], [161, 69], [161, 139], [100, 174], [39, 139], [39, 69]],
+  [[58, 42], [142, 42], [162, 62], [162, 146], [142, 166], [58, 166], [38, 146], [38, 62]],
+  [[84, 34], [116, 34], [172, 142], [156, 168], [44, 168], [28, 142]],
+  [[40, 44], [100, 34], [160, 44], [160, 112], [142, 146], [100, 176], [58, 146], [40, 112]],
+  [[100, 26], [128, 72], [176, 104], [128, 136], [100, 182], [72, 136], [24, 104], [72, 72]],
+];
+export function bodyPath(ctx, s, k = 1) { ctx.beginPath(); (HULL[s] || HULL[0]).forEach(([x, y], i) => ctx[i ? 'lineTo' : 'moveTo'](100 + (x - 100) * k, 104 + (y - 104) * k)); ctx.closePath(); }
+export function strokeLines(ctx, lines, override) {
   ctx.lineCap = ctx.lineJoin = 'round';
   for (const s of lines) {
-    ctx.strokeStyle = override ? override.color : INKS[s[0]];
-    ctx.lineWidth = s[1] + (override ? override.grow : 0);
-    ctx.beginPath();
-    ctx.moveTo(s[2] + j(), s[3] + j());
-    if (s.length < 6) ctx.lineTo(s[2] + 0.1, s[3]);
-    for (let i = 4; i + 1 < s.length; i += 2) ctx.lineTo(s[i] + j(), s[i + 1] + j());
-    ctx.stroke();
+    ctx.strokeStyle = override || INKS[s[0]]; ctx.lineWidth = s[1]; ctx.beginPath(); ctx.moveTo(s[2], s[3]); if (s.length < 6) ctx.lineTo(s[2] + 0.1, s[3]);
+    for (let i = 4; i + 1 < s.length; i += 2) ctx.lineTo(s[i], s[i + 1]); ctx.stroke();
   }
 }
-export function drawArt(ctx, art, color, j = () => 0, sticker = true) {
-  ctx.lineJoin = 'round';
-  if (sticker) {
-    bodyPath(ctx, art.s); ctx.strokeStyle = '#fff'; ctx.lineWidth = 22; ctx.stroke();
-    strokeLines(ctx, art.l, undefined, { color: '#fff', grow: 14 });
-  }
-  bodyPath(ctx, art.s, j);
-  ctx.fillStyle = color; ctx.fill();
-  ctx.strokeStyle = INKS[0]; ctx.lineWidth = 6; ctx.stroke();
-  strokeLines(ctx, art.l, j);
+/** Két szín keverése; t = 1 a második. */
+export function mixHex(a, b, t) { const p = (h, i) => parseInt(h.slice(1 + i * 2, 3 + i * 2), 16); return `#${[0, 1, 2].map((i) => Math.round(p(a, i) + (p(b, i) - p(a, i)) * t).toString(16).padStart(2, '0')).join('')}`; }
+export function drawArt(ctx, art, color) {
+  ctx.lineJoin = 'miter'; ctx.save(); bodyPath(ctx, art.s); const g = ctx.createLinearGradient(0, 30, 0, 180); g.addColorStop(0, mixHex(color, '#0a0d13', 0.62)); g.addColorStop(1, mixHex(color, '#0a0d13', 0.92)); ctx.fillStyle = g; ctx.fill();
+  ctx.lineWidth = 2.5; for (const [k, a] of [[0.8, 0.35], [0.62, 0.16]]) { bodyPath(ctx, art.s, k); ctx.globalAlpha = a; ctx.strokeStyle = color; ctx.stroke(); } ctx.globalAlpha = 1;
+  bodyPath(ctx, art.s); ctx.strokeStyle = color; ctx.lineWidth = 9; ctx.stroke(); ctx.restore(); strokeLines(ctx, art.l);
 }

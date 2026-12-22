@@ -1,9 +1,10 @@
-import { RENDER, beginFrame, setArt, avatar, text, INK } from './render.js';
-import { COLORS } from './art.js';
-import { icon } from './icons.js';
-import { sfx, setMood, toggleSound } from './audio.js';
+import { RENDER, beginFrame, setArt, avatar, text, blackout, forget } from './render.js';
+import { COLORS, randomArt } from './art.js';
+import { sfx, setMood, toggleSound, soundOn } from './audio.js';
 import { host, dial, pair, newCode, cleanCode, joinUrl, qrSvg } from './net.js';
 import { Room } from './engine/room.js';
+import { Match } from './engine/match.js';
+import { byId } from './engine/games/index.js';
 import { serve } from './engine/hub.js';
 import { makeLocal } from './local.js';
 import { makeEditor } from './editor.js';
@@ -11,14 +12,13 @@ import { makeEditor } from './editor.js';
 const $ = (s) => document.querySelector(s), el = (t, c, s) => { const e = document.createElement(t); if (c) e.className = c; if (s !== undefined) e.textContent = s; return e; };
 const cv = $('#cv'), ctx = cv.getContext('2d'), stage = $('#stage');
 let ws, st = null, games = [], ids = [], R = null, gameId = '', prev = null, cur = null, at = 0, parts = [], shake = 0, scale = 1, shown = 0;
-const LIGHT = new Set(['#8fd3ff', '#ffd23f', '#f3f6ff', '#ffb3d1', '#ff8a3d', '#ff6fb0', '#ffffff', '#ffc21a']);
-const fg = (bg) => (LIGHT.has(bg) ? INK : '#fff');
-const G = { who: (i) => st?.players.find((p) => p.id === ids[i]), col: (i) => COLORS[G.who(i)?.c ?? 0] };
+const gameNow = () => (gameId === 'lobby' ? demo?.id : gameId);
+const G = { get demo() { return gameId === 'lobby'; }, who: (i) => (gameId === 'lobby' ? CAST[i] : st?.players.find((p) => p.id === ids[i])), col: (i) => COLORS[G.who(i)?.c ?? 0] };
 
 function resize() {
   const w = $('#view').clientWidth, h = $('#view').clientHeight; scale = Math.min(w / 1600, h / 980); const ox = (w - 1600 * scale) / 2, oy = (h - 980 * scale) / 2;
   stage.style.transform = `translate(${ox}px,${oy}px) scale(${scale})`; const d = Math.min(2, devicePixelRatio || 1); cv.width = Math.round(1600 * scale * d); cv.height = Math.round(900 * scale * d);
-  document.body.style.setProperty('--cell', `${40 * scale}px`); document.body.style.setProperty('--ox', `${ox}px`); document.body.style.setProperty('--oy', `${oy}px`);
+ 
 }
 addEventListener('resize', resize); resize();
 
@@ -50,59 +50,94 @@ function watch() {
 function showCode(code) { $('#qr').innerHTML = info.qr; $('#code').textContent = code; const u = new URL(info.url); $('#url').textContent = (u.host + u.pathname).replace(/\/play\.html$/, ''); }
 function on(m) {
   if (m.m === 's') return snap(m);
-  if (m.m === 'room') { games = m.games; if (guest) info = { url: m.url, qr: m.qr }; showCode(m.code); tiles(); slots(); }
+  if (m.m === 'room') { games = m.games; if (guest) info = { url: m.url, qr: m.qr }; showCode(m.code); tiles(); if (st) slots(); }
   else if (m.m === 'art') { setArt(m.id, m.art); shown = 0; if (st) ui(); }
   else if (m.m === 'st') { const old = st?.phase; st = m; ui(old); }
-  else if (m.m === 'scene') { gameId = m.game; ids = m.ids; prev = cur = null; parts = []; R = RENDER[gameId]; R.init?.(m.init, G); }
+  else if (m.m === 'scene') { gameId = m.game; ids = m.ids; prev = cur = null; parts = []; demo = null; forget(); if (gameId === 'lobby') { R = null; wantDemo(); return; } R = RENDER[gameId]; R.init?.(m.init, G); }
   else if (m.m === 'bye') note(m.why);
 }
 function snap(s) {
-  if (!R) return; if (gameId === 'lobby') ids = st.ids; R.snap?.(s, G); prev = cur; cur = s; at = performance.now(); for (const e of s.ev) fx(e); hud(s);
+  if (gameId === 'lobby') { for (const p of s.p) $(`#squad [data-i="${p.i}"]`)?.classList.toggle('ping', !!p.wv); for (const e of s.ev) sfx(e[0]); return; }
+  if (!R) return; push(s); for (const e of s.ev) fx(e); hud(s);
+}
+function push(s) { R.snap?.(s, G); prev = cur; cur = s; at = performance.now(); }
+
+// --- a menü mögött élőben futó bemutató, csak ezen a képernyőn ---
+let demo = null, demoT = 0;
+const CAST = [0, 1, 2, 3].map((i) => ({ id: `demo${i}`, name: '', c: i, bot: true }));
+function startDemo(id) {
+  try {
+    CAST.forEach((p) => setArt(p.id, randomArt())); const m = new Match(byId[id], CAST); for (let i = 0; i < 150 && !m.done; i++) m.step(1 / 60);
+    forget(); parts = []; prev = cur = null; demo = { id, m, acc: 0, n: 0, end: performance.now() + (id === st.sel ? 40000 : 9000) }; R = RENDER[id]; R.init?.(m.game.init?.() ?? {}, G); push(m.snap());
+  } catch (e) { demo = null; R = null; console.error(e); }
+}
+const showcase = () => (games.some((g) => g.id === st.sel) ? st.sel : games[Math.floor(Math.random() * games.length)].id);
+function wantDemo() { clearTimeout(demoT); if (st?.phase !== 'lobby' || gameId !== 'lobby' || !games.length || demo?.sel === st.sel) return; demoT = setTimeout(() => { if (st.phase !== 'lobby' || gameId !== 'lobby') return; startDemo(showcase()); if (demo) demo.sel = st.sel; }, demo ? 220 : 0); }
+function runDemo(dt) {
+  if (!demo) return; const { m } = demo; demo.acc += dt;
+  try { while (demo.acc >= 1 / 60) { demo.acc -= 1 / 60; m.step(1 / 60); if (++demo.n % 2 === 0) { const s = m.snap(); push(s); for (const e of s.ev) fx(e, true); } } } catch (e) { console.error(e); m.done = true; }
+  if (m.done || performance.now() > demo.end) { const { sel } = demo; startDemo(showcase()); if (demo) demo.sel = sel; }
 }
 
-// --- felület ---
-[...'Firkaliga'].forEach((ch, i) => { const s = el('span', '', ch); s.style.cssText = `--c:${COLORS[(i * 3 + 2) % 8]};--r:${[-5, 3, -2, 5, -4, 2, -3, 4, -2][i]}deg;--y:${[0, 5, -3, 4, -2, 6, 0, -4, 3][i]}px`; $('#lobby h1').append(s); });
-function tiles() {
-  const mk = (id, name, bg, go) => { const b = el('button', 'tile'); b.style.cssText = `--bg:${bg};--fg:${fg(bg)}`; b.innerHTML = icon(id); b.prepend(el('span', '', name)); b.onclick = () => (st.players.length ? go() : hint('Előbb szállj be billentyűvel, kontrollerrel vagy telefonnal!')); return b; };
-  const T = (c) => games.filter((g) => g.cat === c).map((g) => mk(g.id, g.name, g.bg, () => cmd('start', g.id)));
-  $('#vs').replaceChildren(...T('vs')); $('#co').replaceChildren(...T('coop'), mk('cup', 'Kupa, 5 futam', '#ffc21a', () => cmd('cup')), mk('random', 'Mindegy, mi', '#ffffff', () => cmd('random')));
+// --- menü ---
+const EXTRA = { cup: { name: 'Kupa', how: 'Öt sorsolt menet egymás ellen. Minden helyezés pontot ér, a végén egy bajnok marad.' }, random: { name: 'Véletlen', how: 'Bízd a sorsra, melyik módot kapjátok.' } };
+const KIND = { harc: 'Harc', verseny: 'Verseny', ügyesség: 'Ügyesség', csapat: 'Két csapat', kreatív: 'Rajzolás', túlélés: 'Közös túlélés', mászás: 'Közös mászás', építés: 'Közös építés' };
+const item = (id) => EXTRA[id] ?? games.find((g) => g.id === id), order = () => ['cup', ...games.map((g) => g.id), 'random'];
+const launch = () => { if (!st.players.length) return hint('Előbb szállj be billentyűvel, kontrollerrel vagy telefonnal.'); const s = st.sel; cmd(EXTRA[s] ? s : 'start', s); };
+const nav = (d) => { const o = order(); cmd('sel', o[(o.indexOf(st.sel) + d + o.length) % o.length]); sfx('tick'); };
+function tiles() { $('#modes').replaceChildren(...order().map((id) => { const b = el('button', '', item(id).name); b.dataset.id = id; b.onclick = () => (st.sel === id ? launch() : (cmd('sel', id), sfx('tick'))); return b; })); if (st) menu(); }
+function menu() {
+  if (!games.length) return; const o = order(), n = o.length, at0 = o.indexOf(st.sel);
+  [...$('#modes').children].forEach((b, i) => { let d = (((i - at0) % n) + n) % n; if (d > n / 2) d -= n; const a = Math.abs(d), y = Math.sign(d) * (a ? 98 + (a - 1) * 56 : 0); b.style.transform = `translateY(${y}px) scale(${a ? 0.4 : 1})`; b.style.opacity = a > 3 ? 0 : [1, 0.75, 0.5, 0.28][a]; b.style.visibility = a > 3 ? 'hidden' : ''; b.toggleAttribute('aria-current', !a); });
+  const g = item(st.sel); $('#kind').textContent = KIND[g.kind] ?? (st.sel === 'cup' ? 'Bajnokság' : 'Bármi jöhet'); $('#how').textContent = g.how; $('#tw').textContent = `Csavarok: ${st.twists ? 'be' : 'ki'}`; $('#tw').setAttribute('aria-pressed', st.twists); wantDemo();
 }
 let hintT; const hint = (s) => { clearTimeout(hintT); $('#hint').textContent = s; hintT = setTimeout(() => ($('#hint').textContent = ''), 4000); };
-let lastN = -1;
+let lastN = -1, introAt = 0;
 function ui(old) {
   const ph = st.phase; document.body.dataset.phase = ph; $('#lobby').hidden = ph !== 'lobby'; $('#hud').hidden = ph === 'lobby'; $('#intro').hidden = ph !== 'intro'; $('#result').hidden = ph !== 'result' && ph !== 'podium'; setMood(ph === 'play' ? 'play' : 'lobby');
-  const g = games.find((q) => q.id === st.game);
-  if (ph === 'intro' && old !== 'intro') { const b = $('#intro'); b.style.cssText = `--bg:${g.bg};--fg:${fg(g.bg)}`; b.querySelector('.ic').innerHTML = icon(g.id, 3); b.querySelector('h2').textContent = g.name; b.querySelector('.how').textContent = g.how; const c = b.querySelector('.ctl'); c.replaceChildren(); if (g.pad.kind === 'stick') { for (const [k, v] of [['A', g.pad.a], ['B', g.pad.b]]) if (v) c.append(el('b', '', k), ` ${v}   `); } else c.append(el('b', '', 'Rajzolás'), ' telefonon ujjal, gépen egérrel, vagy az A gombot nyomva tartva'); introAt = performance.now() - (6 - st.left) * 1000; lastN = -1; }
-  touchUi(); $('#quit').hidden = ph !== 'play' && ph !== 'intro'; if (ph !== 'lobby') { chips(); if (cur && gameId === st.game) hud(cur); } if (ph === 'result' && old !== 'result') { sfx('goal'); result(g); } if (ph === 'podium') podium(); if (ph === 'play' && old === 'intro') sfx('go');
+  const g = games.find((q) => q.id === st.game); if (ph === 'lobby') { menu(); slots(); }
+  if (ph === 'intro' && old !== 'intro') {
+    const b = $('#intro'); b.classList.remove('out'); b.querySelector('h2').textContent = g.name; b.querySelector('.how').textContent = g.how; const c = b.querySelector('.ctl'); c.replaceChildren();
+    if (g.pad.kind === 'stick') { for (const [k, v] of [['A', g.pad.a], ['B', g.pad.b]]) if (v) { const s = el('span'); s.append(el('b', '', k), v); c.append(s); } } else c.append(el('span', '', 'Rajzolj telefonon ujjal, gépen egérrel, vagy a kurzorral az A gombot nyomva tartva.'));
+    const t = b.querySelector('.twist'); t.hidden = !st.twist; if (st.twist) t.replaceChildren(el('b', '', `Csavar: ${st.twist[1]}`), el('span', '', st.twist[2])); introAt = performance.now() - (6 - st.left) * 1000; lastN = -1; if (old) sfx('drop');
+  }
+  touchUi(); $('#quit').hidden = ph !== 'play' && ph !== 'intro'; if (ph !== 'lobby') { chips(); if (cur && gameId === st.game) hud(cur); } if (ph === 'result' && old !== 'result') { sfx('goal'); result(g); } if (ph === 'podium' && old !== 'podium') podium(); if (ph === 'play' && old === 'intro') { sfx('go'); kick = 0.05; }
 }
-let introAt = 0;
 function chips() {
-  const list = ids.map((_, i) => G.who(i)); const mk = (p, i) => { const c = el('div', `chip${p?.on ? '' : ' off'}`); c.style.setProperty('--c', COLORS[p?.c ?? 0]); c.dataset.i = i; const d = el('div'); d.append(el('small', '', p?.name ?? '–'), el('b', '', '0')); c.append(avatar(p?.id, p?.c ?? 0, 100), d); return c; };
-  const all = list.map(mk), team = gameId === 'soccer', half = Math.ceil(all.length / 2); $('#chipsL').replaceChildren(...(team ? all.filter((_, i) => i % 2 === 0) : all.slice(0, half))); $('#chipsR').replaceChildren(...(team ? all.filter((_, i) => i % 2) : all.slice(half)));
+  const mk = (p, i) => { const c = el('div', `chip${p?.on ? '' : ' off'}`); c.style.setProperty('--c', COLORS[p?.c ?? 0]); c.dataset.i = i; const d = el('div'); d.append(el('b', '', '0'), el('small', '', p?.name ?? '–')); c.append(avatar(p?.id, p?.c ?? 0, 128), d); return c; };
+  const all = ids.map((_, i) => mk(G.who(i), i)), team = gameId === 'soccer', half = Math.ceil(all.length / 2); $('#chipsL').replaceChildren(...(team ? all.filter((_, i) => i % 2 === 0) : all.slice(0, half))); $('#chipsR').replaceChildren(...(team ? all.filter((_, i) => i % 2) : all.slice(half)));
 }
 function hud(s) {
   if (gameId === 'lobby') return; if ($('#chipsL').childElementCount + $('#chipsR').childElementCount !== ids.length) chips();
-  document.querySelectorAll('.chip').forEach((c) => { const b = c.querySelector('b'), v = String(s.s[c.dataset.i]); if (b.textContent !== v) b.textContent = v; });
-  const t = s.hud ? `${s.hud}${s.l !== null ? `, ${s.l}` : ''}` : s.l === null ? (st.cup ? `${st.cup.n}/${st.cup.of}. futam` : '') : `${s.l}`; const c = $('#clock'); if (c.textContent !== t) c.textContent = t; c.classList.toggle('low', s.l !== null && s.l <= 10);
+  document.querySelectorAll('.chip').forEach((c) => { const b = c.querySelector('b'), v = String(s.s[c.dataset.i]); if (b.textContent !== v) { b.textContent = v; if (b.animate) b.animate([{ transform: 'scale(1.35)' }, { transform: 'none' }], 220); } });
+  const t = s.hud ? `${s.hud}${s.l !== null ? `, ${s.l}` : ''}` : s.l === null ? (st.cup ? `${st.cup.n}/${st.cup.of}. futam` : '') : `${s.l}`, c = $('#clock'); if (c.textContent !== t) c.textContent = t; c.classList.toggle('word', t.length > 4); c.classList.toggle('low', s.l !== null && s.l <= 10);
 }
-const row = (p, a, b, c) => { const li = el('li'); li.style.setProperty('--c', `${COLORS[p?.c ?? 0]}66`); li.append(el('span', 'pl', a), avatar(p?.id, p?.c ?? 0, 240), el('span', '', p?.name ?? '–'), el('span', '', b), el('span', 'pt', c)); return li; };
-const foot = (t) => { const f = el('div', 'foot'), b = el('button', '', 'Tovább'); b.onclick = () => cmd('next'); f.append(el('span', '', t), b); return f; };
-const fit = (n) => (n > 6 ? 58 : n > 4 ? 66 : 76);
+const row = (p, a, b, c) => { const li = el('li'); li.style.setProperty('--c', COLORS[p?.c ?? 0]); li.append(el('span', 'pl', a), avatar(p?.id, p?.c ?? 0, 160), el('span', 'nm', p?.name ?? '–'), el('span', 'sc', b), el('span', 'pt', c)); return li; };
+function sheet(title, note, rows, foot, star) {
+  const b = $('#result'), ol = el('ol'), f = el('div', 'foot'), n = el('button', 'cta', 'Tovább'); ol.append(...rows); ol.style.setProperty('--h', `${rows.length > 6 ? 58 : rows.length > 4 ? 68 : 80}px`); n.onclick = () => cmd('next'); f.append(n, el('span', '', foot));
+  b.replaceChildren(el('h2', title.length > 22 ? 'long' : '', title)); if (note) b.append(el('p', 'note', note)); b.append(ol, f); if (star) { const h = el('div', 'hero'); h.style.setProperty('--c', COLORS[star.c]); h.append(avatar(star.id, star.c, 1000)); b.append(h); }
+}
 function result(g) {
-  const r = st.result, b = $('#result'), who = (id) => st.players.find((p) => p.id === id); b.className = r.coop ? 'coop' : ''; b.style.setProperty('--h', `${fit(r.rank.length)}px`);
-  const win = r.rank.filter((x) => x.place === 1).map((x) => who(x.id)?.name ?? '–'), ol = el('ol'); ol.append(...r.rank.map((x) => row(who(x.id), r.coop ? '' : `${x.place}.`, x.label, x.pts ? `+${x.pts}` : '')));
-  b.replaceChildren(el('h2', '', r.coop ? (r.win ? 'Sikerült, együtt!' : 'Most nem jött össze') : win.length === r.rank.length ? 'Döntetlen!' : win.length > 1 ? `${win.slice(0, -1).join(', ')} és ${win.at(-1)} nyert!` : `${win[0]} nyert!`)); if (r.note) b.append(el('p', 'note', r.note)); b.append(ol, foot(st.cup ? `${g.name}, ${st.cup.n}/${st.cup.of}. futam` : g.name));
+  const r = st.result, who = (id) => st.players.find((p) => p.id === id), top = r.rank.filter((x) => x.place === 1).map((x) => who(x.id)), win = top.map((p) => p?.name ?? '–');
+  sheet(r.coop ? (r.win ? 'Megcsináltátok' : 'Elbuktatok') : win.length === r.rank.length ? 'Döntetlen' : win.length > 1 ? `${win.slice(0, -1).join(', ')} és ${win.at(-1)} nyert` : `${win[0]} nyert`, r.note, r.rank.map((x) => row(who(x.id), r.coop ? '' : x.place, x.label, x.pts ? `+${x.pts}` : '')), st.cup ? `${g.name}, ${st.cup.n}/${st.cup.of}. futam` : g.name, r.coop || win.length > 1 ? null : top[0]);
 }
-function podium() { const b = $('#result'), l = [...st.players].sort((a, c) => c.cup - a.cup); b.className = ''; b.style.setProperty('--h', `${fit(l.length)}px`); const ol = el('ol'); ol.append(...l.map((p) => row(p, `${l.findIndex((q) => q.cup === p.cup) + 1}.`, '', `${p.cup} pont`))); b.replaceChildren(el('h2', '', `${l[0].name} viszi a kupát!`), ol, foot('')); sfx('goal'); for (let i = 0; i < 90; i++) parts.push(conf()); }
-const conf = () => ({ x: Math.random() * 1600, y: -40 - Math.random() * 500, vx: 0, vy: 200 + Math.random() * 200, r: 8 + Math.random() * 9, c: COLORS[Math.floor(Math.random() * 8)], l: 5, g: 0, k: 'c' });
+function podium() { const l = [...st.players].sort((a, c) => c.cup - a.cup), top = l.filter((p) => p.cup === l[0].cup).map((p) => p.name); sheet(top.length > 3 ? 'Holtverseny az élen' : top.length > 1 ? `${top.slice(0, -1).join(', ')} és ${top.at(-1)} a bajnok` : `${top[0]} a bajnok`, '', l.map((p) => row(p, l.findIndex((q) => q.cup === p.cup) + 1, '', `${p.cup} pont`)), 'Kupa, végeredmény', top.length > 1 ? null : l[0]); sfx('goal'); }
 
-// --- effektek ---
-function fx([k, x, y, c]) {
-  sfx(k); const col = c >= 0 ? G.col(c) : '#ffe14d'; const n = { boom: 26, hit: 9, break: 12, splash: 18, splat: 12, goal: 34, pick: 8, dash: 5, jump: 4, point: 6, pass: 10 }[k] || 0; if (gameId === 'rope' && cur) y -= cur.cam; shake = Math.max(shake, { boom: 16, goal: 9, splat: 6, hit: 4 }[k] || 0); if (x === -999) return;
-  for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, v = (k === 'boom' || k === 'goal' ? 520 : 260) * (0.3 + Math.random()); parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 80, r: (k === 'boom' ? 13 : 7) * (0.5 + Math.random()), c: i % 3 ? col : '#fff', l: 0.45 + Math.random() * 0.35, g: 700 }); }
-  const w = { boom: 'BUMM!', goal: gameId === 'soccer' ? 'GÓÓÓL!' : gameId === 'race' ? 'CÉL!' : '', point: '+1', pass: 'TIÉD!', slip: 'HOPPÁ!' }[k]; if (w) parts.push({ x: Math.max(90, Math.min(1510, x)), y: Math.max(60, y - 40), vx: 0, vy: -70, r: 46, c: col, l: 0.9, g: 0, t: w }); if (parts.length > 400) parts.splice(0, parts.length - 400);
+// --- effektek: szikrák, lökéshullám, kamerarúgás ---
+let kick = 0;
+function fx([k, x, y, c], mute) {
+  if (!mute) sfx(k); const col = c >= 0 ? G.col(c) : '#ffd9a0', n = { boom: 34, hit: 12, break: 14, splash: 20, splat: 10, goal: 40, pick: 8, dash: 6, jump: 4, point: 8, pass: 12 }[k] || 0; if (gameNow() === 'rope' && cur) y -= cur.cam;
+  if (!mute) { shake = Math.max(shake, { boom: 15, goal: 10, splat: 5, hit: 4 }[k] || 0); kick = Math.max(kick, { boom: 0.03, goal: 0.045 }[k] || 0); } if (x === -999) return;
+  for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, v = (k === 'boom' || k === 'goal' ? 900 : 480) * (0.25 + Math.random()); parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: 1.5 + Math.random() * 3, c: i % 3 ? col : '#ffffff', l: 0.3 + Math.random() * 0.4 }); }
+  if (['boom', 'goal', 'pass', 'splash'].includes(k)) parts.push({ x, y, vx: 0, vy: 0, r: k === 'boom' ? 240 : 170, c: col, l: 0.45, ring: 1 });
+  const g = gameNow(), w = mute ? '' : { goal: g === 'soccer' ? 'Gól' : g === 'race' ? 'Cél' : '', point: '+1' }[k]; if (w) parts.push({ x: Math.max(w === '+1' ? 60 : 170, Math.min(w === '+1' ? 1540 : 1430, x)), y: Math.max(90, y - 40), vx: 0, vy: -50, r: w === '+1' ? 44 : 110, c: '#ffffff', l: 1, t: w }); if (parts.length > 400) parts.splice(0, parts.length - 400);
 }
-function drawParts(dt) { for (const p of parts) { if ((p.l -= dt) <= 0) continue; p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; if (p.t) { ctx.globalAlpha = Math.min(1, p.l * 3); text(ctx, p.t, p.x, p.y, p.r, { c: p.c, o: INK, w: 0.16 }); ctx.globalAlpha = 1; } else { ctx.fillStyle = p.c; ctx.strokeStyle = INK; ctx.lineWidth = 2.5; ctx.beginPath(); if (p.k) ctx.rect(p.x + Math.sin(p.y / 40) * 14, p.y, p.r, p.r * 1.5); else ctx.arc(p.x, p.y, p.r * Math.min(1, p.l * 3), 0, 6.29); ctx.fill(); ctx.stroke(); } } parts = parts.filter((p) => p.l > 0 && p.y < 1000); }
+function drawParts(dt) {
+  ctx.lineCap = 'round'; for (const p of parts) {
+    if ((p.l -= dt) <= 0) continue; const f = p.t ? 1 : Math.exp(-dt * 3.2); p.vx *= f; p.vy *= f; p.x += p.vx * dt; p.y += p.vy * dt; ctx.globalAlpha = Math.min(1, p.l * 3);
+    if (p.t) text(ctx, p.t, p.x, p.y, p.r, { c: p.c }); else { ctx.strokeStyle = p.c; ctx.beginPath(); if (p.ring) { const t = 1 - p.l / 0.45; ctx.lineWidth = 14 * (1 - t) + 1; ctx.arc(p.x, p.y, p.r * Math.sqrt(t), 0, 6.29); } else { ctx.lineWidth = p.r; ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - p.vx * 0.035, p.y - p.vy * 0.035); } ctx.stroke(); }
+  } ctx.globalAlpha = 1; parts = parts.filter((p) => p.l > 0);
+}
 
 // --- képkocka ---
 const mix = (a, b, t) => { if (!a) return b; const o = { ...b }; if (Math.abs(b.x - a.x) + Math.abs(b.y - a.y) < 260) { o.x = a.x + (b.x - a.x) * t; o.y = a.y + (b.y - a.y) * t; } if (a.a !== undefined && b.a !== undefined) { let d = (b.a - a.a) % 6.28319; if (d > 3.1416) d -= 6.28319; if (d < -3.1416) d += 6.28319; o.a = a.a + d * t; } return o; };
@@ -111,20 +146,24 @@ function blend() {
 }
 let last = performance.now();
 function loop(t) {
-  requestAnimationFrame(loop); const dt = Math.min(0.05, (t - last) / 1000); last = t; const z = cv.width / 1600; ctx.setTransform(z, 0, 0, z, 0, 0); ctx.clearRect(0, 0, 1600, 900); if (!cur || !R || !st) return; beginFrame(t);
-  if (shake > 0.5) { ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake); shake *= Math.exp(-dt * 9); } local.update(); try { R.draw(ctx, G, blend()); if (st.phase === 'play') local.draw(ctx, area); } catch (e) { if (!shown++) console.error(e); } drawParts(dt);
-  if (st.phase === 'intro') { const n = Math.max(1, Math.ceil(6 - (performance.now() - introAt) / 1000)); if (n !== lastN) { lastN = n; $('#intro .n').textContent = n; if (n <= 3) sfx('count'); } }
+  requestAnimationFrame(loop); const dt = Math.max(0, Math.min(0.05, (t - last) / 1000)); last = t; const z = cv.width / 1600; ctx.setTransform(z, 0, 0, z, 0, 0); ctx.fillStyle = '#07090d'; ctx.fillRect(0, 0, 1600, 900); if (st) local.update(); if (gameId === 'lobby') runDemo(dt); if (!cur || !R || !st) return; beginFrame(t);
+  if (shake > 0.5) { ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake); shake *= Math.exp(-dt * 9); } if (kick > 0.001) { const k = 1 + kick; ctx.translate(800, 450); ctx.scale(k, k); ctx.translate(-800, -450); kick *= Math.exp(-dt * 6); }
+  ctx.save(); try { const s = blend(); R.draw(ctx, G, s); if (st.phase === 'play' && st.twist?.[0] === 'dark') blackout(ctx, s); if (st.phase === 'play') local.draw(ctx, area); } catch (e) { if (!shown++) console.error(e); } ctx.restore(); drawParts(dt);
+  if (st.phase === 'intro') { const n = Math.max(1, Math.ceil(6 - (performance.now() - introAt) / 1000)); if (n !== lastN) { lastN = n; $('#intro .n').textContent = n; $('#intro').classList.toggle('out', n <= 1); if (n <= 3) sfx('count'); } }
 }
 
 // --- gombok ---
 document.querySelectorAll('#tools [data-c]').forEach((b) => (b.onclick = () => cmd(b.dataset.c)));
-$('#snd').onclick = async () => { const on = await toggleSound(); $('#snd').textContent = on ? 'Hang ki' : 'Hang be'; $('#snd').setAttribute('aria-pressed', on); };
+$('#start').onclick = launch; let wheelAt = 0; $('#lobby').addEventListener('wheel', (e) => { const n = performance.now(); if (Math.abs(e.deltaY) < 8 || n - wheelAt < 130) return; wheelAt = n; nav(Math.sign(e.deltaY)); }, { passive: true });
+const setSound = (on) => { $('#snd').textContent = on ? 'Hang ki' : 'Hang be'; $('#snd').setAttribute('aria-pressed', on); };
+$('#snd').onclick = async () => { const on = await toggleSound(); setSound(on); try { localStorage.setItem('fl-snd', on ? '1' : '0'); } catch { /* privát mód */ } };
+const wake = async (e) => { removeEventListener('keydown', wake); removeEventListener('pointerup', wake); let off = false; try { off = localStorage.getItem('fl-snd') === '0'; } catch { /* privát mód */ } if (!off && !e.target.closest?.('#snd') && !soundOn()) setSound(await toggleSound()); }; addEventListener('keydown', wake); addEventListener('pointerup', wake);
 $('#full').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.().catch(() => {}));
 $('#other').onclick = () => { if (guest) { location.href = location.pathname; return; } $('#rc').value = ''; $('#dlg').showModal(); };
 $('#dlg').addEventListener('close', () => { const c = cleanCode($('#rc').value); if ($('#dlg').returnValue === 'ok' && c.length === 4) location.href = `?szoba=${c}`; });
 $('#quit').onclick = () => cmd('quit');
 addEventListener('click', (e) => { if (e.detail) document.activeElement?.closest?.('#stage button')?.blur(); });
-addEventListener('keydown', (e) => { if (e.key === 'Escape' && !document.fullscreenElement && st?.phase !== 'lobby' && !document.querySelector('dialog[open]')) cmd('quit'); });
+addEventListener('keydown', (e) => { if (st?.phase === 'lobby' && !e.repeat && !document.querySelector('dialog[open]') && !/INPUT/.test(e.target.tagName)) { const d = { ArrowUp: ['kb2', -1], ArrowDown: ['kb2', 1], KeyW: ['kb1', -1], KeyS: ['kb1', 1] }[e.code]; if (d && !local.all.has(d[0])) nav(d[1]); } if (e.key === 'Escape' && !document.fullscreenElement && st?.phase !== 'lobby' && !document.querySelector('dialog[open]')) cmd('quit'); });
 
 // --- játékosok ezen az eszközön ---
 const area = (p) => { const i = ids.indexOf(p.id); return i < 0 || !cur ? null : R?.area?.(cur, i) ?? null; };
@@ -135,13 +174,13 @@ const local = makeLocal({
 local.pointer(cv, (e) => { const r = cv.getBoundingClientRect(); return [((e.clientX - r.left) / r.width) * 1600, ((e.clientY - r.top) / r.height) * 900]; }, area);
 let editing = null; const ed = makeEditor((n, a) => { local.look(editing, n, a); $('#edit').close(); });
 function slots() {
-  if (!games.length || !local) return;
-  const list = local.slots(), items = list.map(([k, how]) => {
-    const p = local.all.get(k); if (!p) { const b = el('button', 'join'); b.append(el('b', '', 'Beszállok'), el('small', '', how)); b.onclick = () => local.join(k); return b; }
-    const d = el('div', 'in'), e = el('button', '', p.name || '…'), x = el('button', 'x', '×'); d.style.setProperty('--c', COLORS[p.c]); e.append(el('small', '', 'Átrajzolom')); e.onclick = () => { editing = k; ed.open(p.name, p.art, COLORS[p.c], 'Kész'); $('#edit').showModal(); };
-    x.setAttribute('aria-label', `${p.name} kiszáll`); x.onclick = () => local.leave(k); d.append(e, x); return d;
+  if (!games.length || !st) return; const mine = new Map([...local.all.values()].filter((p) => p.id !== null).map((p) => [p.id, p.key]));
+  const team = st.players.map((p) => {
+    const k = mine.get(p.id), d = el('div', `man${p.on ? '' : ' off'}`), e = el(k ? 'button' : 'div', 'face'); d.dataset.i = st.ids.indexOf(p.id); d.style.setProperty('--c', COLORS[p.c]); e.append(avatar(p.id, p.c, 200), el('b', '', p.name), el('small', '', p.id === st.cap ? 'választ' : k ? 'átrajzolás' : p.bot ? 'bot' : p.on ? 'telefon' : 'kilépett')); d.append(e);
+    if (k) { const lp = local.all.get(k); e.onclick = () => { editing = k; ed.open(lp.name, lp.art, COLORS[lp.c], 'Kész'); $('#edit').showModal(); }; const x = el('button', 'x', '×'); x.setAttribute('aria-label', `${p.name} kiszáll`); x.onclick = () => local.leave(k); d.append(x); } return d;
   });
-  $('#local').replaceChildren(el('span', 'lt', 'Ezen a gépen:'), ...items, ...(list.some(([k]) => k.startsWith('gp')) ? [] : [el('span', 'gp', 'Kontroller: nyomd meg az A gombját')]));
+  const list = local.slots(), free = list.filter(([k]) => !local.all.has(k)).map(([k, key, how]) => { const b = el('button', 'join'); b.append(el('b', '', key), el('span', '', 'Beszállás'), el('small', '', how)); b.onclick = () => local.join(k); return b; });
+  $('#squad').replaceChildren(...team, ...(st.players.filter((p) => !p.bot).length < 8 ? free.slice(0, Math.max(0, 9 - team.length)) : []));
 }
 // érintőképernyős irányító a pálya fölött
 function touchUi() {

@@ -1,11 +1,11 @@
 import { Peer, QR } from './vendor/net.js';
 import { PEER } from './config.js';
-const PREFIX = 'firkaliga-v2-', BEAT = 2000, DEAD = 9000, MAX = 64 * 1024;
+const PREFIX = 'kontur-v3-', BEAT = 2000, DEAD = 9000, MAX = 64 * 1024;
 const LETTERS = 'ABCDEFGHJKLMNPRSTUVXYZ';
 export const newCode = () => [...crypto.getRandomValues(new Uint8Array(4))].map((b) => LETTERS[b % LETTERS.length]).join('');
 export const cleanCode = (s) => String(s || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
 export const joinUrl = (code) => new URL(`play.html?szoba=${code}`, location.href.split(/[?#]/)[0]).href;
-export const qrSvg = (url) => QR.toString(url, { type: 'svg', margin: 0, errorCorrectionLevel: 'M', color: { dark: '#1d1b4c', light: '#0000' } });
+export const qrSvg = (url) => QR.toString(url, { type: 'svg', margin: 0, errorCorrectionLevel: 'M', color: { dark: '#0a0d13', light: '#0000' } });
 
 /** PeerJS-kapcsolat → egyszerű, WebSocket-szerű csatorna életjelekkel. */
 function wrap(conn) {

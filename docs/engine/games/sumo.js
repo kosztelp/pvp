@@ -1,8 +1,8 @@
 import { TAU, rand, dist, moveTop, bump, nearest, steer, unit, R, lerp } from '../lib.js';
 const CX = 800, CY = 470;
 export default {
-  id: 'sumo', name: 'Lökdösődő', cat: 'vs', kind: 'harc', bg: '#2a6fdb', time: 75,
-  how: 'Lökd le a többieket a jégtábláról! A tábla közben egyre kisebb.',
+  id: 'sumo', name: 'Perem', cat: 'vs', kind: 'harc', bg: '#0a2029', time: 75,
+  how: 'Lökd le a többieket a jégről. A tábla közben egyre kisebb.',
   pad: { kind: 'stick', a: 'Lendület', b: 'Páncél' },
   create(g) {
     const n = g.P.length; let rad = 380;

@@ -1,10 +1,8 @@
 import { drawArt, strokeLines, COLORS } from './art.js';
 import { makeEditor, sketch, far } from './editor.js';
 import { dial, cleanCode } from './net.js';
-import { icon } from './icons.js';
 const $ = (s) => document.querySelector(s), load = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* privát mód */ } };
 const show = (id) => ['enter', 'edit', 'pad'].forEach((k) => ($(`#${k}`).hidden = k !== id));
-const LIGHT = ['#8fd3ff', '#ffd23f', '#f3f6ff', '#ffb3d1', '#ff8a3d', '#ff6fb0'];
 let ws, code = cleanCode(new URLSearchParams(location.search).get('szoba')), color = 0, me = null, st = null, games = [], pad = null, stop = false, wantJoin = false;
 let name = load('fl-name') || '', art = load('fl-art') || { s: 0, l: [] };
 const token = () => load(`fl-t-${code}`), send = (m) => ws?.readyState === 1 && ws.send(JSON.stringify(m));
@@ -37,19 +35,25 @@ $('#redraw').onclick = () => { release(); edit(); };
 // --- állapot, menü ---
 let armed = 0;
 function status() {
-  const cap = st.cap === me, lob = st.phase === 'lobby', m = $('#menu'); m.hidden = !cap || st.phase === 'podium' || st.phase === 'result'; m.textContent = lob ? 'Játékok' : 'Kilépés'; armed = 0; $('#redraw').hidden = !lob; $('#next').hidden = !(cap && (st.phase === 'result' || st.phase === 'podium')); if (!lob) $('#pick').close(); if (!lob && !$('#edit').hidden && me) { $('#ready').click(); show('pad'); } waitText();
+  const cap = st.cap === me, lob = st.phase === 'lobby', m = $('#menu'); m.hidden = !cap || st.phase === 'podium' || st.phase === 'result'; m.textContent = lob ? 'Játékok' : 'Kilépés'; armed = 0; labels(); $('#redraw').hidden = !lob; $('#next').hidden = !(cap && (st.phase === 'result' || st.phase === 'podium')); if (!lob) $('#pick').close(); if (!lob && !$('#edit').hidden && me) { $('#ready').click(); show('pad'); } waitText();
 }
 $('#menu').onclick = () => { if (st.phase === 'lobby') { release(); menu(); $('#pick').showModal(); } else if (armed) send({ m: 'cmd', c: 'quit' }); else { armed = 1; $('#menu').textContent = 'Biztos?'; setTimeout(() => { if (armed) { armed = 0; status(); } }, 2500); } };
 $('#shut').onclick = () => $('#pick').close(); $('#next').onclick = () => send({ m: 'cmd', c: 'next' });
 function menu() {
-  const L = $('#list'); L.replaceChildren(); const sec = (t, items) => { const h = document.createElement('h3'), g = document.createElement('div'); h.textContent = t; g.className = 'g'; for (const [id, n, bg, go, keep] of items) { const b = document.createElement('button'); if (bg) b.style.cssText = `--bg:${bg};--fg:${LIGHT.includes(bg) || bg === '#ffc21a' ? '#1d1b4c' : '#fff'}`; if (id) b.innerHTML = icon(id); b.append(n); b.onclick = () => { send({ m: 'cmd', ...go }); if (!keep) $('#pick').close(); }; g.append(b); } L.append(h, g); };
-  const of = (c) => games.filter((g) => g.cat === c).map((g) => [g.id, g.name, g.bg, { c: 'start', id: g.id }]);
-  sec('Egész estés', [['cup', 'Kupa, 5 futam', '#ffc21a', { c: 'cup' }], ['random', 'Mindegy, mi', '', { c: 'random' }]]); sec('Egymás ellen', of('vs')); sec('Együtt', of('coop')); sec('Botok', [['', 'Új bot', '', { c: 'bot+' }, 1], ['', 'Bot el', '', { c: 'bot-' }, 1]]);
+  const L = $('#list'); L.replaceChildren(); const sec = (t, items) => { const h = document.createElement('h3'), g = document.createElement('div'); h.textContent = t; g.className = 'g'; for (const [id, n, go, keep] of items) { const b = document.createElement('button'); b.textContent = n; b.toggleAttribute('aria-current', !!id && id === st.sel); b.onclick = () => { send({ m: 'cmd', ...go }); if (!keep) $('#pick').close(); }; g.append(b); } L.append(h, g); };
+  const of = (c) => games.filter((g) => g.cat === c).map((g) => [g.id, g.name, { c: 'start', id: g.id }]);
+  sec('Egész estés', [['cup', 'Kupa', { c: 'cup' }], ['random', 'Véletlen', { c: 'random' }]]); sec('Egymás ellen', of('vs')); sec('Együtt', of('coop')); sec('Botok', [['', 'Új bot', { c: 'bot+' }, 1], ['', 'Bot el', { c: 'bot-' }, 1]]);
 }
 function waitText() {
-  if (pad?.kind !== 'wait' || !st) return; const [h, p] = [$('#wait h2'), $('#wait p')]; if (pad.why === 'late') { h.textContent = 'Mindjárt te jössz!'; p.textContent = 'Megy egy menet, a következőben már játszol.'; return; }
+  if (pad?.kind !== 'wait' || !st) return; const [h, p] = [$('#wait h2'), $('#wait p')]; if (pad.why === 'late') { h.textContent = 'Te jössz a következőben'; p.textContent = 'Most megy egy menet.'; return; }
   if (st.phase === 'podium') { const l = [...st.players].sort((a, b) => b.cup - a.cup), y = st.players.find((q) => q.id === me); h.textContent = `${l.findIndex((q) => q.cup === y?.cup) + 1}. hely a kupán`; p.textContent = `${y?.cup ?? 0} pontot gyűjtöttél.`; return; }
-  const r = st.result, x = r?.rank.find((q) => q.id === me); if (!r) return; h.textContent = r.coop ? (r.win ? 'Sikerült!' : 'Majd legközelebb!') : !x ? 'Vége a menetnek' : x.place === 1 ? 'Nyertél!' : `${x.place}. hely`; p.textContent = r.coop ? r.note : x ? `Eredmény: ${x.label}${x.pts ? `, +${x.pts} pont` : ''}` : '';
+  const r = st.result, x = r?.rank.find((q) => q.id === me); if (!r) return; h.textContent = r.coop ? (r.win ? 'Megcsináltátok' : 'Elbuktatok') : !x ? 'Vége a menetnek' : x.place === 1 ? 'Nyertél' : `${x.place}. hely`; p.textContent = r.coop ? r.note : x ? `Eredmény: ${x.label}${x.pts ? `, +${x.pts} pont` : ''}` : '';
+}
+
+/** A menüben csak a választó játékos léptet és indít, a többiek jelezni tudnak. */
+function labels() {
+  const lob = pad?.kind === 'lobby', cap = st?.cap === me; $('#A').textContent = lob && !cap ? 'Jelzés' : pad?.a || ''; $('#B').textContent = lob && !cap ? '' : pad?.b || '';
+  $('#sel').hidden = !lob; if (lob && st) $('#sel').textContent = cap ? { cup: 'Kupa', random: 'Véletlen' }[st.sel] ?? games.find((g) => g.id === st.sel)?.name ?? '' : `${st.players.find((p) => p.id === st.cap)?.name ?? 'Valaki'} választ`;
 }
 
 // --- irányítók ---
@@ -71,17 +75,17 @@ addEventListener('keydown', (e) => kb(e, 1)); addEventListener('keyup', (e) => k
 // --- rajzos irányítók (emlékrajz, kerék, golyópálya) ---
 const dc = $('#dc'), dx = dc.getContext('2d'); let lines = [], live = null, round = -1, dim = [200, 200];
 function setPad(p) {
-  const same = pad?.kind === p.kind; pad = p; if (!same) { release(); lines = []; live = null; round = -1; } const drawKind = ['memo', 'wheel', 'strip'].includes(p.kind); $('#stick').hidden = !(p.kind === 'stick' || p.kind === 'lobby'); $('#draw').hidden = !drawKind; $('#wait').hidden = p.kind !== 'wait'; $('#A').textContent = p.a || ''; $('#B').textContent = p.b || '';
-  if (p.kind === 'memo') { if (p.round !== round) { round = p.round; lines = []; live = null; } if (!p.on) live = null; $('#dt').textContent = p.text; } if (p.kind === 'strip') { lines = p.lines; $('#dt').textContent = 'Vezesd a golyókat a dobozhoz!'; } if (p.kind === 'wheel') $('#dt').textContent = 'Rajzolj egy kereket, egy vonallal!';
+  const same = pad?.kind === p.kind; pad = p; if (!same) { release(); lines = []; live = null; round = -1; } const drawKind = ['memo', 'wheel', 'strip'].includes(p.kind); $('#stick').hidden = !(p.kind === 'stick' || p.kind === 'lobby'); $('#draw').hidden = !drawKind; $('#wait').hidden = p.kind !== 'wait'; labels();
+  if (p.kind === 'memo') { if (p.round !== round) { round = p.round; lines = []; live = null; } if (!p.on) live = null; $('#dt').textContent = p.text; } if (p.kind === 'strip') { lines = p.lines; $('#dt').textContent = 'Vezesd a golyókat célba'; } if (p.kind === 'wheel') $('#dt').textContent = 'Rajzolj egy kereket, egy vonallal';
   $('#draw').classList.toggle('lock', p.kind === 'memo' && !p.on); $('#draw .row').hidden = p.kind === 'wheel'; waitText(); if (drawKind) fit();
 }
 function fit() { if ($('#draw').hidden) return; dim = pad.kind === 'strip' ? [pad.w, pad.H] : [200, 200]; const s = $('#draw'), aw = s.clientWidth - 12, ah = s.clientHeight - $('#dt').offsetHeight - ($('#draw .row').hidden ? 0 : 54) - 38, k = Math.min(aw / dim[0], ah / dim[1]), w = Math.max(60, dim[0] * k), h = Math.max(60, dim[1] * k); dc.style.width = `${w + 10}px`; dc.style.height = `${h + 10}px`; const d = Math.min(3, devicePixelRatio || 1); dc.width = Math.round(w * d); dc.height = Math.round(h * d); redraw(); }
 addEventListener('resize', fit);
 function redraw() {
   const [w, h] = dim, c = dx; c.setTransform(dc.width / w, 0, 0, dc.height / h, 0, 0); c.clearRect(0, 0, w, h); const t = w / dc.clientWidth;
-  if (pad.kind === 'wheel') { c.strokeStyle = '#c6d7f8'; c.lineWidth = 2; for (const r of [33, 66, 98]) { c.beginPath(); c.arc(100, 100, r, 0, 7); c.stroke(); } const l = live || lines.at(-1); if (l) strokeLines(c, [[0, 9, ...l]]); c.fillStyle = '#ff4040'; c.beginPath(); c.arc(100, 100, 6, 0, 7); c.fill(); }
+  if (pad.kind === 'wheel') { c.strokeStyle = 'rgba(255,255,255,.18)'; c.lineWidth = 2; for (const r of [33, 66, 98]) { c.beginPath(); c.arc(100, 100, r, 0, 7); c.stroke(); } const l = live || lines.at(-1); if (l) strokeLines(c, [[0, 9, ...l]]); c.fillStyle = COLORS[color]; c.beginPath(); c.arc(100, 100, 6, 0, 7); c.fill(); }
   else if (pad.kind === 'memo') strokeLines(c, live ? [...lines, live] : lines);
-  else { c.save(); c.translate(-pad.x, 0); c.fillStyle = '#7b3fb5'; for (const q of pad.walls) c.fillRect(...q); c.fillStyle = '#ffc21a'; c.fillRect(pad.goal[0], pad.goal[1], pad.goal[2], 100); c.fillStyle = '#ff4040'; c.fillRect(pad.from[0] - 40, 0, 80, 46); c.fillStyle = '#1d1b4c'; c.font = `800 ${16 * t}px Shantell`; c.textAlign = 'center'; c.fillText('Cél', pad.goal[0] + 90, 860); c.lineCap = c.lineJoin = 'round'; c.strokeStyle = COLORS[color]; c.lineWidth = Math.max(12, 5 * t); for (const l of live ? [...lines, live] : lines) { c.beginPath(); for (let i = 0; i < l.length; i += 2) c[i ? 'lineTo' : 'moveTo'](l[i], l[i + 1]); c.stroke(); } c.restore(); }
+  else { c.save(); c.translate(-pad.x, 0); c.fillStyle = '#5b6b86'; for (const q of pad.walls) c.fillRect(...q); c.fillStyle = '#ffb91a'; c.fillRect(pad.goal[0], pad.goal[1], pad.goal[2], 100); c.fillStyle = '#eef0ea'; c.fillRect(pad.from[0] - 40, 0, 80, 46); c.fillStyle = '#0a0d13'; c.font = `700 ${16 * t}px Saira`; c.textAlign = 'center'; c.fillText('Cél', pad.goal[0] + 90, 860); c.lineCap = c.lineJoin = 'round'; c.strokeStyle = COLORS[color]; c.lineWidth = Math.max(12, 5 * t); for (const l of live ? [...lines, live] : lines) { c.beginPath(); for (let i = 0; i < l.length; i += 2) c[i ? 'lineTo' : 'moveTo'](l[i], l[i + 1]); c.stroke(); } c.restore(); }
 }
 const X = () => (pad.kind === 'strip' ? pad.x : 0);
 sketch(dc, { w: () => dim[0], h: () => dim[1],

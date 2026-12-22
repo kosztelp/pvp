@@ -32,8 +32,8 @@ export function makeWheel(l) {
 const circle = (r) => { const o = []; for (let i = 0; i <= 20; i++) o.push(100 + Math.cos((i / 20) * TAU) * r, 100 + Math.sin((i / 20) * TAU) * r); return o; };
 const hook = (r) => { const o = []; for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU; o.push(100, 100, 100 + Math.cos(a) * r, 100 + Math.sin(a) * r, 100 + Math.cos(a + 0.5) * r, 100 + Math.sin(a + 0.5) * r, 100, 100); } return o; };
 export default {
-  id: 'wheel', name: 'Kerékfirka', cat: 'vs', kind: 'verseny', bg: '#ff6fb0', time: 150,
-  how: 'Rajzolj kereket a telefonon, és guruljon! Ha elakadsz, rajzolj másikat menet közben.',
+  id: 'wheel', name: 'Terep', cat: 'vs', kind: 'verseny', bg: '#2b1230', time: 150,
+  how: 'Rajzolj kereket, és indulj. Ha elakadsz, rajzolj másikat menet közben.',
   pad: { kind: 'wheel' },
   create(g) {
     const T = track(), P = T.pts; let fin = 0, endAt = Infinity; const ch = new Set();

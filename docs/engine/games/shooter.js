@@ -5,8 +5,8 @@ const MAPS = [
   ['................', '...#...##...#...', '...#........#...', '.....##..##.....', '..#..........#..', '.....##..##.....', '...#........#...', '...#...##...#...', '................'],
 ];
 export default {
-  id: 'shooter', name: 'Radírháború', cat: 'vs', kind: 'harc', bg: '#7a4be0', time: 90,
-  how: 'Lődd a radírt! A falak széttörnek, három találat után kiradíroznak.',
+  id: 'shooter', name: 'Tűzpárbaj', cat: 'vs', kind: 'harc', bg: '#1b2028', time: 90,
+  how: 'Három találat, és vége. A fedezékek széttörnek, a lövedék egyszer lepattan.',
   pad: { kind: 'stick', a: 'Lövés', b: 'Vetődés' },
   create(g) {
     const map = pick(MAPS), walls = []; let bullets = [], items = [], id = 1, nextItem = 5;

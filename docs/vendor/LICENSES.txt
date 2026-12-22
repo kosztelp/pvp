@@ -38,9 +38,9 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 
 
-=== @fontsource-variable/shantell-sans ===
+=== @fontsource-variable/saira ===
 
-Copyright 2022 The Shantell Sans Project Authors (https://github.com/arrowtype/shantell-sans) ShantellSans-Italic[BNCE,INFM,SPAC,wght].ttf: Copyright 2022 The Shantell Sans Project Authors (https://github.com/arrowtype/shantell-sans)
+Copyright 2020 The Saira Project Authors (https://github.com/Omnibus-Type/Saira) Saira-Italic[wdth,wght].ttf: Copyright 2020 The Saira Project Authors (https://github.com/Omnibus-Type/Saira)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:

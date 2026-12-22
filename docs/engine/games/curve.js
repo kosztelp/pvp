@@ -1,8 +1,8 @@
 import { angDiff, clamp, rand, TAU, R } from '../lib.js';
 const Q = 4, GW = 400, GH = 225, B = 14;
 export default {
-  id: 'curve', name: 'Tintacsík', cat: 'vs', kind: 'ügyesség', bg: '#1d1b4c', time: 110,
-  how: 'Csíkot húzol magad után. Ne menj neki semminek! Ugorj át a vonalon, ha beszorulsz.',
+  id: 'curve', name: 'Fénycsík', cat: 'vs', kind: 'ügyesség', bg: '#090e20', time: 110,
+  how: 'Fényt húzol magad után. Ne menj neki semminek, szorult helyzetben ugord át.',
   pad: { kind: 'stick', a: 'Átugrás', b: '' },
   create(g) {
     const n = g.P.length; let grid, all, delta = [], wait, clear = 0, round = 0;

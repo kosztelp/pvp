@@ -1,9 +1,9 @@
 import { moveTop, keepIn, bump, unit, TAU, nearest, dist, steer, rand, R } from '../lib.js';
 const Q = 20, GW = 80, GH = 45;
 export default {
-  id: 'paint', name: 'Festékcsata', cat: 'vs', kind: 'ügyesség', bg: '#f3f6ff', time: 70,
-  how: 'Fesd be a lapot a saját színedre! A végén a legnagyobb folt nyer.',
-  pad: { kind: 'stick', a: 'Paca', b: 'Vetődés' },
+  id: 'paint', name: 'Terület', cat: 'vs', kind: 'ügyesség', bg: '#c9ccc6', time: 70,
+  how: 'Foglald el a padlót a saját színeddel. A végén a legnagyobb terület nyer.',
+  pad: { kind: 'stick', a: 'Robbanás', b: 'Vetődés' },
   create(g) {
     const n = g.P.length, grid = new Int8Array(GW * GH).fill(-1), cnt = new Array(n).fill(0); let sp = [];
     g.P.forEach((p, i) => { p.r = 38; p.x = 800 + Math.cos((i / n) * TAU) * 600; p.y = 450 + Math.sin((i / n) * TAU) * 330; p.cd = 1; p.dc = p.stun = 0; p.lx = -99; p.ly = 0; });

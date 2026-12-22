@@ -34,18 +34,18 @@ export function similarity(A, B) {
 }
 const T = { look: 4, draw: 16, show: 6 }, ROUNDS = 4;
 export default {
-  id: 'memory', name: 'Emlékrajz', cat: 'vs', kind: 'kreatív', bg: '#ffd23f', time: 0,
-  how: 'Pár másodpercig látod az ábrát, aztán fejből kell lerajzolnod a telefonon.',
+  id: 'memory', name: 'Memória', cat: 'vs', kind: 'kreatív', bg: '#08222b', time: 0,
+  how: 'Pár másodpercig látod az ábrát, aztán fejből kell lerajzolnod.',
   pad: { kind: 'memo' },
   create(g) {
     const order = shuffle(Object.keys(SHAPES)).slice(0, ROUNDS); let ph = 'look', left = T.look, rd = 0; const dirty = new Set();
-    const pads = () => g.P.forEach((p) => g.pad(p, { kind: 'memo', on: ph === 'draw', round: rd, text: ph === 'look' ? 'Nézd a képernyőt!' : ph === 'draw' ? 'Rajzold le fejből!' : `${p.last} pont` }));
+    const pads = () => g.P.forEach((p) => g.pad(p, { kind: 'memo', on: ph === 'draw', round: rd, text: ph === 'look' ? 'Nézd a képernyőt' : ph === 'draw' ? 'Rajzold le fejből' : `${p.last} pont` }));
     const clear = () => g.P.forEach((p) => { p.dr = []; p.last = 0; dirty.add(p.i); p.botAt = rand(5, 13); }); clear();
     const bot = (p) => { const e = rand(3, 14), k = rand(6), w = rand(0.02, 0.05); p.dr = SHAPES[order[rd]].map((l) => [0, 7, ...l.map((v, i) => R(v + Math.sin(i * w + k + (i % 2) * 2) * e))]); dirty.add(p.i); };
     pads();
     return {
       init: () => { g.P.forEach((p) => dirty.add(p.i)); return {}; },
-      padFor: (p) => ({ kind: 'memo', on: ph === 'draw', round: rd, text: ph === 'draw' ? 'Rajzold le fejből!' : 'Nézd a képernyőt!' }),
+      padFor: (p) => ({ kind: 'memo', on: ph === 'draw', round: rd, text: ph === 'draw' ? 'Rajzold le fejből' : 'Nézd a képernyőt' }),
       msg(p, m) { if (ph === 'draw' && m.m === 'draw') { p.dr = cleanStrokes(m.l, 60); dirty.add(p.i); } },
       step(dt) {
         left -= dt; if (ph === 'draw') g.P.forEach((p) => { if (p.bot && T.draw - left > p.botAt && !p.dr.length) bot(p); });

@@ -6,8 +6,8 @@ const LV = [
 ];
 const INK = 2200, TL = 60;
 export default {
-  id: 'marble', name: 'Golyópálya', cat: 'coop', kind: 'közös alkotás', bg: '#ffb3d1', time: 0,
-  how: 'Mindenki a képernyő egy sávját kapja. Rajzoljatok vonalakat, és vezessétek a golyókat a dobozba!',
+  id: 'marble', name: 'Mérnökök', cat: 'coop', kind: 'építés', bg: '#0f1b2e', time: 0,
+  how: 'Mindenki a képernyő egy sávját kapja. Rajzoljatok síneket, és vezessétek célba a golyókat.',
   pad: { kind: 'strip' },
   create(g) {
     const n = g.P.length, sw = 1600 / n; let lv = 0, left = TL, got = 0, balls = [], id = 1, drop = 5, pause = 0; const dirty = new Set();

@@ -1,4 +1,4 @@
-import { Match } from './match.js';
+import { Match, TWISTS } from './match.js';
 import { GAMES, byId, catalog } from './games/index.js';
 import { cleanArt, randomArt } from '../art.js';
 import { shuffle } from './lib.js';
@@ -7,16 +7,19 @@ const NONAME = 'Névtelen';
 export const MAX_PLAYERS = 8, CUP_ROUNDS = 5;
 const DT = 1 / 60, INTRO = 6, RESULT = 14, GONE_MS = 45_000;
 const CUP_POINTS = [5, 3, 2, 1];
-const BOTS = ['Gombóc', 'Pötyi', 'Zizi', 'Kréta', 'Paca', 'Csiri', 'Bütyök', 'Mazsola', 'Hegyező', 'Kapocs'];
+const BOTS = ['Vektor', 'Nova', 'Orion', 'Kobalt', 'Ónix', 'Delta', 'Viper', 'Rubin', 'Titán', 'Echo'];
 const send = (ws, m) => { if (ws.readyState === 1) ws.send(typeof m === 'string' ? m : JSON.stringify(m)); };
+
+/** A menü sorrendje. */
+export const MENU = ['cup', ...GAMES.map((g) => g.id), 'random'];
 
 export class Room {
   constructor(code) {
     this.code = code; this.players = []; this.screens = new Set(); this.phase = 'lobby'; this.left = 0; this.acc = 0; this.n = 0;
-    this.cup = null; this.result = null; this.lastUsed = Date.now(); this.seq = 1; this.mkLobby();
+    this.cup = null; this.result = null; this.lastUsed = Date.now(); this.seq = 1; this.sel = 'sumo'; this.twists = true; this.twist = null; this.mkLobby();
   }
   get cap() { return this.players.find((p) => !p.bot && p.ws)?.id ?? null; }
-  hooks() { const f = (k) => (id, v) => { const p = this.players.find((q) => q.id === id); if (p?.ws) send(p.ws, k(v)); }; return { buzz: f((ms) => ({ m: 'buzz', ms })), pad: f((pad) => ({ m: 'pad', pad })) }; }
+  hooks() { const f = (k) => (id, v) => { const p = this.players.find((q) => q.id === id); if (p?.ws) send(p.ws, k(v)); }; return { boss: (id) => id === this.cap, nav: (d) => { this.sel = MENU[(MENU.indexOf(this.sel) + d + MENU.length) % MENU.length]; this.sync(); }, launch: () => this.launch(), buzz: f((ms) => ({ m: 'buzz', ms })), pad: f((pad) => ({ m: 'pad', pad })) }; }
   mkLobby() { this.match = new Match(byId.lobby, this.players, this.hooks()); this.matchIds = this.players.map((p) => p.id); }
 
   // --- kapcsolatok ---
@@ -61,11 +64,14 @@ export class Room {
     if (m.m === 'cmd') { if (p.id === this.cap) this.cmd(m); return; }
     if (this.phase === 'play') this.match.message(p.id, m);
   }
+  launch() { const s = this.sel; this.cmd(s === 'cup' || s === 'random' ? { c: s } : { c: 'start', id: s }); }
   cmd(m) {
     if (this.phase === 'lobby') {
-      if (m.c === 'start' && byId[m.id] && m.id !== 'lobby') this.start(byId[m.id]);
-      else if (m.c === 'random') this.start(shuffle(GAMES)[0]);
-      else if (m.c === 'cup') { this.players.forEach((p) => (p.cup = 0)); this.cup = { n: 0, list: shuffle(GAMES.filter((g) => g.cat === 'vs')).slice(0, CUP_ROUNDS) }; this.start(this.cup.list[0]); }
+      if (m.c === 'start' && byId[m.id] && m.id !== 'lobby') { this.sel = m.id; this.start(byId[m.id]); }
+      else if (m.c === 'random') { this.sel = 'random'; this.start(shuffle(GAMES)[0]); }
+      else if (m.c === 'sel' && MENU.includes(m.id)) { this.sel = m.id; this.sync(); }
+      else if (m.c === 'twists') { this.twists = !this.twists; this.sync(); }
+      else if (m.c === 'cup') { this.sel = 'cup'; this.players.forEach((p) => (p.cup = 0)); this.cup = { n: 0, list: shuffle(GAMES.filter((g) => g.cat === 'vs')).slice(0, CUP_ROUNDS) }; this.start(this.cup.list[0]); }
       else if (m.c === 'bot+') { this.addBot(); this.sync(); }
       else if (m.c === 'bot-') { const b = this.players.findLast((p) => p.bot); if (b) { this.drop(b); this.sync(); } }
     } else if (m.c === 'quit') this.toLobby();
@@ -79,7 +85,8 @@ export class Room {
     if (def.cat === 'vs' && this.players.length < 2) this.addBot();
     if (def.even && this.players.length % 2) this.addBot();
     this.phase = 'intro'; this.left = INTRO; this.result = null; const list = def.teams ? shuffle(this.players) : this.players;
-    this.match = new Match(def, list, this.hooks()); this.matchIds = list.map((p) => p.id); this.sync(); this.toScreens(this.scene()); this.players.forEach((p) => this.sendPad(p));
+    const can = this.twists && def.cat === 'vs' && def.pad.kind === 'stick'; this.twist = can && Math.random() < (this.cup ? 0.6 : 0.35) ? shuffle(Object.keys(TWISTS))[0] : null;
+    this.match = new Match(def, list, this.hooks(), this.twist); this.matchIds = list.map((p) => p.id); this.sync(); this.toScreens(this.scene()); this.players.forEach((p) => this.sendPad(p));
   }
   end() {
     const { match } = this, coop = match.def.cat === 'coop'; this.phase = 'result'; this.left = RESULT;
@@ -91,7 +98,7 @@ export class Room {
     if (++this.cup.n < this.cup.list.length) return this.start(this.cup.list[this.cup.n]);
     this.phase = 'podium'; this.left = 25; this.sync(); this.players.forEach((p) => this.sendPad(p));
   }
-  toLobby() { this.phase = 'lobby'; this.cup = null; this.result = null; this.sweep(); this.mkLobby(); this.sync(); this.toScreens(this.scene()); this.players.forEach((p) => this.sendPad(p)); }
+  toLobby() { this.phase = 'lobby'; this.cup = null; this.result = null; this.twist = null; this.sweep(); this.mkLobby(); this.sync(); this.toScreens(this.scene()); this.players.forEach((p) => this.sendPad(p)); }
   /** Rég lecsatlakozottak eltávolítása (menet közben nem nyúlunk a névsorhoz). */
   sweep(now) { const t = Date.now(); for (const p of this.players.filter((q) => !q.bot && !q.ws && q.lost && (now || t - q.lost > GONE_MS))) this.drop(p); }
 
@@ -103,7 +110,7 @@ export class Room {
     send(p.ws, { m: 'pad', pad });
   }
   state() {
-    return { m: 'st', phase: this.phase, cap: this.cap, game: this.match.def.id, left: Math.ceil(this.left), ids: this.matchIds, result: this.result,
+    return { m: 'st', phase: this.phase, cap: this.cap, game: this.match.def.id, left: Math.ceil(this.left), sel: this.sel, twists: this.twists, twist: this.twist && [this.twist, ...TWISTS[this.twist]], ids: this.matchIds, result: this.result,
       cup: this.cup && { n: this.cup.n + 1, of: this.cup.list.length }, players: this.players.map((p) => ({ id: p.id, name: p.name, c: p.c, bot: p.bot, on: p.bot || !!p.ws, pts: p.pts, cup: p.cup })) };
   }
   scene() { return { m: 'scene', game: this.match.def.id, ids: this.matchIds, init: this.match.game.init?.() ?? {} }; }

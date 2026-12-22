@@ -1,8 +1,12 @@
 import { W, H, R } from './lib.js';
 
+/** Csavarok: egy-egy menetre érvényes meglepetésszabály. */
+export const TWISTS = { turbo: ['Turbó', 'Minden másfélszeres tempóban megy.'], dark: ['Áramszünet', 'Csak a saját fényetek világít.'], mirror: ['Tükör', 'Fordítva működik az irányítás.'] };
+
 /** Egy lejátszott menet. A játékmódok ezt kapják meg `g` néven. */
 export class Match {
-  constructor(def, roster, hooks = {}) {
+  constructor(def, roster, hooks = {}, twist = null) {
+    this.twist = twist;
     this.def = def; this.W = W; this.H = H; this.hooks = hooks;
     this.t = 0; this.done = false; this.ev = []; this.win = null; this.note = '';
     this.P = roster.map((r, i) => ({
@@ -20,12 +24,13 @@ export class Match {
     const p = this.P.find((q) => q.id === id);
     if (!p || p.bot) return;
     const n = (v) => (Number.isFinite(v) ? Math.max(-1, Math.min(1, v)) : 0);
-    p.in.x = n(m.x); p.in.y = n(m.y);
+    const flip = this.twist === 'mirror' ? -1 : 1; p.in.x = n(m.x) * flip; p.in.y = n(m.y) * flip;
     for (const k of ['a', 'b']) { const v = m[k] ? 1 : 0; if (v && !p.in[k]) p.hit[k] = 1; p.in[k] = v; }
   }
   message(id, m) { const p = this.P.find((q) => q.id === id); if (p) this.game.msg?.(p, m); }
   step(dt) {
     if (this.done) return;
+    if (this.twist === 'turbo') dt *= 1.4;
     this.t += dt;
     for (const p of this.P) if (p.bot) {
       p.in.a = p.in.b = 0;

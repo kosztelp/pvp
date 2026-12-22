@@ -1,9 +1,9 @@
 import { moveTop, circleRect, bump, unit, clamp, dist, steer, R } from '../lib.js';
 const X0 = 110, X1 = 1490, Y0 = 90, Y1 = 850, GY0 = 340, GY1 = 600;
 export default {
-  id: 'soccer', name: 'Gombfoci', cat: 'vs', kind: 'csapat', bg: '#17914f', time: 100, even: true, teams: true,
-  how: 'Két csapat, két kapu. Az utolsó fél percben bejön a második labda!',
-  pad: { kind: 'stick', a: 'Rúgás', b: 'Becsúszás' },
+  id: 'soccer', name: 'Aréna', cat: 'vs', kind: 'csapat', bg: '#0b2419', time: 100, even: true, teams: true,
+  how: 'Két csapat, két kapu. Az utolsó fél percben bejön a második labda.',
+  pad: { kind: 'stick', a: 'Lövés', b: 'Becsúszás' },
   create(g) {
     const goals = [0, 0]; let balls = [], pause = 0, two = false;
     const ball = (x = 800, y = 470) => ({ i: balls.length, x, y, vx: 0, vy: 0, r: 26 });

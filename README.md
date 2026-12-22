@@ -1,6 +1,6 @@
-# Firkaliga
+# Kontúr
 
-Partijáték 1–8 embernek, közös képernyőn. **Megrajzolod a saját karaktered**, és az kel életre minden játékban. Böngészőben fut, GitHub Pages-en: nincs szerver, nincs telepítés, a telefonra sem kell app.
+Partijáték 1–8 embernek, közös képernyőn. **Megrajzolod a saját jeled**, és azzal harcolsz, versenyzel minden módban. Böngészőben fut, GitHub Pages-en: nincs szerver, nincs telepítés, a telefonra sem kell app.
 
 ## Közzététel GitHub Pages-en
 
@@ -26,24 +26,30 @@ Ezek szabadon keverhetők. A rajzos játékokban gépen egérrel, vagy a kurzort
 
 | Egymás ellen | |
 |---|---|
-| Lökdösődő | Lökd le a többieket a zsugorodó jégtábláról |
-| Papírbunyó | Platformos verekedés, a sebzéssel nő a repülés |
-| Radírháború | Lövöldözés széttörhető falak között |
-| Forró krumpli | Add tovább a bombát, mielőtt robban |
-| Körhinta GP | Autóverseny turbóval és tintafolttal |
-| Kerékfirka | Te rajzolod a kereket, és azzal kell átjutni a terepen |
-| Tintacsík | Kígyózz, és ne menj neki a vonalaknak |
-| Festékcsata | Fesd be a legnagyobb területet |
-| Gombfoci | Csapatfoci, a végén két labdával |
-| Emlékrajz | Rajzold le fejből, amit láttál; a gép pontozza |
+| **Perem** | Lökd le a többieket a jégről. A tábla közben egyre kisebb. |
+| **Kiütés** | Minél sérültebb az ellenfél, annál messzebb repül az ütéstől. Üsd le a tetőről. |
+| **Tűzpárbaj** | Három találat, és vége. A fedezékek széttörnek, a lövedék egyszer lepattan. |
+| **Detonátor** | Ketyeg. Érj hozzá valakihez, és add tovább, mielőtt nálad robban. |
+| **Nagydíj** | 4 kör. Arra mész, amerre a kart húzod. A turbó visszatölt, az olaj megpörget. |
+| **Terep** | Rajzolj kereket, és indulj. Ha elakadsz, rajzolj másikat menet közben. |
+| **Fénycsík** | Fényt húzol magad után. Ne menj neki semminek, szorult helyzetben ugord át. |
+| **Terület** | Foglald el a padlót a saját színeddel. A végén a legnagyobb terület nyer. |
+| **Aréna** | Két csapat, két kapu. Az utolsó fél percben bejön a második labda. |
+| **Memória** | Pár másodpercig látod az ábrát, aztán fejből kell lerajzolnod. |
 
 | Együtt | |
 |---|---|
-| Radírinvázió | Védjétek meg a szívet öt hullámon át |
-| Kötélparti | Összekötve másztok a tinta elől |
-| Golyópálya | Mindenki egy sávba rajzol, együtt vezetitek a golyókat |
+| **Ostrom** | Védjétek meg a magot 5 hullámon át! Állj az elesett társad mellé, és feléled. |
+| **Lánc** | Össze vagytok kötve. Érjetek fel, mielőtt elér az izzó mélység. A kapaszkodó megtartja a többieket. |
+| **Mérnökök** | Mindenki a képernyő egy sávját kapja. Rajzoljatok síneket, és vezessétek célba a golyókat. |
 
-A **kupa** öt véletlen futam összesített pontokkal és eredményhirdetéssel.
+**Kupa:** öt sorsolt versenymód, a helyezések pontot érnek.
+
+**Csavarok:** egyes menetekben meglepetésszabály jön: *Turbó* (gyorsabb tempó), *Áramszünet* (csak a játékosok fénye világít) vagy *Tükör* (fordított irányítás). A menüben kikapcsolható.
+
+## A menü
+
+A listában az első csatlakozott játékos lépked (joystick, W/S vagy nyilak), és az A gombbal indít. Egérrel és görgővel is megy. A lista mögött élőben fut a kiválasztott mód bemutatója.
 
 ## Hogyan működik a telefonos kapcsolat?
 
@@ -70,6 +76,6 @@ A játék a <http://localhost:3000> címen nyílik meg. A `localhost` címet a t
 
 - `npm test`: minden játékmódot végigjátszat botokkal, és ellenőrzi a szobákat.
 - `npm run vendor`: újraépíti a `docs/vendor` külső csomagjait. Közzétételhez nem kell futtatni.
-- Új játékmód: egy fájl a `docs/engine/games/` mappába, felvétel az ottani `index.js`-be, rajzolás a `docs/render.js`-be, ikon a `docs/icons.js`-be.
+- Új játékmód: egy fájl a `docs/engine/games/` mappába, felvétel az ottani `index.js`-be, rajzolás a `docs/render.js`-be.
 
 A felhasznált csomagok licencei: `docs/vendor/LICENSES.txt`.

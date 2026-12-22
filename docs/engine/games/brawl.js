@@ -1,8 +1,8 @@
 import { stepPlat, clamp, pick, nearest, R } from '../lib.js';
 const PLATS = [{ x: 300, y: 690, w: 1000, solid: 1 }, { x: 380, y: 520, w: 240 }, { x: 980, y: 520, w: 240 }, { x: 670, y: 370, w: 260 }];
 export default {
-  id: 'brawl', name: 'Papírbunyó', cat: 'vs', kind: 'harc', bg: '#ff8a3d', time: 90,
-  how: 'Minél gyűröttebb valaki, annál messzebb repül az ütéstől. Üsd ki a pályáról!',
+  id: 'brawl', name: 'Kiütés', cat: 'vs', kind: 'harc', bg: '#2a0f1c', time: 90,
+  how: 'Minél sérültebb az ellenfél, annál messzebb repül az ütéstől. Üsd le a tetőről.',
   pad: { kind: 'stick', a: 'Ugrás', b: 'Ütés' },
   create(g) {
     const spawn = (p) => { const q = pick(PLATS); p.x = q.x + q.w * (0.2 + Math.random() * 0.6); p.y = 160; p.vx = p.vy = 0; p.dmg = 0; p.dead = 0; p.inv = 1.5; p.by = null; };

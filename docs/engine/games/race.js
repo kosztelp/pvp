@@ -14,9 +14,9 @@ function curve(pts, step = 10) {
   return out;
 }
 export default {
-  id: 'race', name: 'Körhinta GP', cat: 'vs', kind: 'verseny', bg: '#1fa35b', time: 110,
-  how: `${LAPS} kör. Arra mész, amerre a kart húzod. A turbó visszatölt, a tintafolt csúszik.`,
-  pad: { kind: 'stick', a: 'Turbó', b: 'Tintafolt' },
+  id: 'race', name: 'Nagydíj', cat: 'vs', kind: 'verseny', bg: '#0d1f1b', time: 110,
+  how: `${LAPS} kör. Arra mész, amerre a kart húzod. A turbó visszatölt, az olaj megpörget.`,
+  pad: { kind: 'stick', a: 'Turbó', b: 'Olajfolt' },
   create(g) {
     const line = curve(pick(TRACKS)), N = line.length, n = g.P.length; let blots = [], fin = 0, endAt = Infinity;
     const at = (i) => line[((i % N) + N) % N];

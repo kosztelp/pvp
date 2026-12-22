@@ -1,5 +1,5 @@
 {
-  "name": "firkaliga",
+  "name": "kontur",
   "version": "2.0.0",
   "description": "Partijáték: a karaktered a saját rajzod, a telefon a kontroller. GitHub Pages-en fut, szerver nélkül.",
   "type": "module",
@@ -13,7 +13,7 @@
     "vendor": "node tools/vendor.mjs"
   },
   "devDependencies": {
-    "@fontsource-variable/shantell-sans": "^5.3.1",
+    "@fontsource-variable/saira": "^5.3.1",
     "esbuild": "^0.28.2",
     "peerjs": "^1.5.5",
     "qrcode": "^1.5.4"
