@@ -27,6 +27,6 @@ test('Perem: a legdurvább összecsapás sem lő ki senkit', () => {
   assert.ok(crash(1500, -1500, 0) <= 1010); assert.ok(crash(1500, 0, 0) <= 1010); assert.ok(crash(300, 0, 0) > 300); // a kisebb lökés ereje megmarad
 });
 test('Tűzpárbaj: a pálya hosszában oldalra lépve ki lehet térni a lövedék elől', () => {
-  const shot = (dodge) => { const g = duel('shooter'), [p, q] = g.P; Object.assign(p, { x: 300, y: 60, dir: 0, inv: 0 }); Object.assign(q, { x: 760, y: 60, inv: 0 }); g.input(p.id, { a: 1 }); g.step(1 / 60); g.input(p.id, {}); for (let i = 0; i < 90; i++) { if (dodge && i > 15) g.input(q.id, { y: 1 }); g.step(1 / 60); } return q.hp; }; // negyed másodperc reakcióidővel
+  const shot = (dodge) => { const g = duel('shooter'), [p, q] = g.P; Object.assign(p, { x: 140, y: 60, dir: 0, inv: 0 }); Object.assign(q, { x: 600, y: 60, inv: 0 }); g.input(p.id, { a: 1 }); g.step(1 / 60); g.input(p.id, {}); for (let i = 0; i < 90; i++) { if (dodge && i > 15) g.input(q.id, { y: 1 }); g.step(1 / 60); } return q.hp; }; // negyed másodperc reakcióidővel
   assert.equal(shot(false), 2); assert.equal(shot(true), 3);
 });

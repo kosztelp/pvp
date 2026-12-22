@@ -1,12 +1,14 @@
 import { clamp, rand, shuffle, R, TAU } from '../lib.js';
-const MAXR = 62, G = 1300, SUB = 4, TH = 6, NARROW = 31;
+const MAXR = 62, G = 1300, SUB = 4, TH = 6, NARROW = 36;
+/** A fej a tengely fölött: középpontja ennyivel feljebb, és ekkora a sugara (a rajzzal egyezik). */
+const HEAD = 40, HR = 36;
 function track() {
-  const pts = [[-600, 500], [-600, 700], [0, 700]], ceil = [], marks = []; let x = 0, y = 700;
+  const pts = [[-1400, 500], [-1400, 700], [0, 700]], ceil = [], marks = []; let x = 0, y = 700;
   const to = (dx, dy = 0) => { x += dx; y += dy; pts.push([x, y]); }, flat = (l) => to(l);
   const S = {
     hills() { for (let i = 0; i < 40; i++) to(32, Math.cos((i / 40) * TAU * 2.5) * 13); },
     stairs() { for (let i = 0; i < 7; i++) { to(2, -30 - i * 3); to(120); } flat(80); for (let i = 0; i < 4; i++) { to(3, 50); to(130); } },
-    tunnel() { flat(60); ceil.push([x, x + 850, y - 78, y - 420]); for (let i = 0; i < 17; i++) to(50, 0); flat(120); },
+    tunnel() { flat(60); ceil.push([x, x + 850, y - 124, y - 420]); for (let i = 0; i < 17; i++) to(50, 0); flat(120); },
     bumps() { for (let i = 0; i < 16; i++) { to(28, -20); to(28, 20); to(20); } },
     pits() { for (let i = 0; i < 4; i++) { flat(120); to(10, 46); to(74); to(10, -46); } flat(80); },
     climb() { for (let i = 0; i < 12; i++) to(60, -33); flat(130); to(420, 330); },
@@ -14,7 +16,7 @@ function track() {
   };
   flat(420);
   for (const k of shuffle(Object.keys(S))) { marks.push([x, k]); S[k](); flat(170); }
-  const end = x; flat(1200); return { pts, ceil, marks, end };
+  const end = x; flat(2800); return { pts, ceil, marks, end };
 }
 /** Egy vonalból kerék: egyenletesen mintázott pontok a tengely (100,100) körül. */
 export function makeWheel(l) {
@@ -56,7 +58,7 @@ export default {
       p.vx += jt * tx; p.vy += jt * ty; p.w += (rt * jt) / p.inert;
     };
     const sim = (p, dt) => {
-      if (!p.wh) return; p.w += clamp(10.5 - p.w, -70 * dt, 70 * dt); p.vy += G * dt; p.vx *= Math.exp(-0.12 * dt); p.x += p.vx * dt; p.y += p.vy * dt; p.ang += p.w * dt; p.px = p.py = 0;
+      if (!p.wh || p.rest > 0.4) return; const q = p.place ? 9 : 70; p.w += clamp((p.place ? 0 : 10.5) - p.w, -q * dt, q * dt); if (p.place) { p.vx *= Math.exp(-0.8 * dt); p.rest = Math.abs(p.vx) < 25 && Math.abs(p.vy) < 40 ? (p.rest || 0) + dt : 0; } p.vy += G * dt; p.vx *= Math.exp(-0.12 * dt); p.x += p.vx * dt; p.y += p.vy * dt; p.ang += p.w * dt; p.px = p.py = 0;
       const c = Math.cos(p.ang), s = Math.sin(p.ang);
       for (const q of p.wh) {
         const v = [q[0] * c - q[1] * s, q[0] * s + q[1] * c], x = p.x + v[0], y = p.y + v[1];
@@ -67,8 +69,14 @@ export default {
         }
         for (const k of T.ceil) if (x > k[0] && x < k[1] && y - TH < k[2] && y > k[3]) { const a = x - k[0], b = k[2] - y + TH; if (a < b && a < 40) contact(p, v, -1, 0, a, dt); else contact(p, v, 0, 1, b, dt); }
       }
-      p.x += p.px * 0.4; p.y += p.py * 0.4; const sp = Math.hypot(p.vx, p.vy); if (sp > 900) { p.vx *= 900 / sp; p.vy *= 900 / sp; }
-      p.w = clamp(p.w, -25, 25); if (p.x < -540) { p.x = -540; p.vx = 0; }
+      p.x += p.px * 0.4; p.y += p.py * 0.4;
+      for (const k of T.ceil) {
+        const hy = p.y - HEAD, cx = clamp(p.x, k[0], k[1]), cy = clamp(hy, k[3], k[2]); let nx = p.x - cx, ny = hy - cy, d = Math.hypot(nx, ny), pen = HR - d;
+        if (d < 1e-6) { const a = p.x - k[0], b = k[2] - hy; if (a < b) { nx = -1; ny = 0; pen = HR + a; } else { nx = 0; ny = 1; pen = HR + b; } } else { nx /= d; ny /= d; }
+        if (pen <= 0) continue; p.x += nx * pen; p.y += ny * pen; const vn = p.vx * nx + p.vy * ny; if (vn < 0) { p.vx -= vn * nx; p.vy -= vn * ny; }
+      }
+      const sp = Math.hypot(p.vx, p.vy); if (sp > 900) { p.vx *= 900 / sp; p.vy *= 900 / sp; }
+      p.w = clamp(p.w, -25, 25); if (p.x < -540) { p.x = -540; p.vx = 0; } if (p.x > T.end + 1000) { p.x = T.end + 1000; p.vx = Math.min(0, p.vx); }
     };
     return {
       init: () => ({ ...T, wh: g.P.map((p) => p.wh && p.wh.map((q) => q.map(R))) }),
@@ -78,12 +86,12 @@ export default {
           for (let k = 0; k < SUB; k++) sim(p, dt / SUB);
           if (p.x > p.far + 12) { p.far = p.x; p.stuck = 0; } else if (p.wh && !p.place) p.stuck += dt;
           if (p.y > ground(p.x) + 60) { p.y = ground(p.x) - p.rad - 4; p.vy = 0; }
-          if (!p.place && p.x >= T.end) { p.place = ++fin; g.fx('goal', -999, 0, p.i); g.buzz(p, 300); if (fin === 1) endAt = g.t + 25; }
+          if (!p.place && p.x >= T.end) { p.place = ++fin; p.stuck = 0; g.fx('goal', -999, 0, p.i); g.buzz(p, 300); if (fin === 1) endAt = g.t + 25; }
           p.score = p.place ? 1e6 - p.place : R(p.far); p.label = p.place ? `${p.place}. hely` : `${clamp(R((p.far / T.end) * 100), 0, 99)}%`;
         }
         if (fin === g.P.length || g.t > endAt) g.finish();
       },
-      pl: (p) => ({ a: +p.ang.toFixed(2), sk: p.stuck > 2 ? 1 : 0 }),
+      pl: (p) => ({ a: +p.ang.toFixed(2), sk: p.stuck > 2 && !p.place ? 1 : 0, pc: p.place }),
       snap() { const w = [...ch].map((i) => [i, g.P[i].wh.map((q) => q.map(R))]); ch.clear(); return { w }; },
       bot(p, dt) { p.botIn -= dt; if (p.place || (p.wh && p.stuck < 1.6) || p.botIn > 0) return; p.k = (p.k ?? Math.floor(rand(3))) + 1; const inT = T.ceil.some((c) => p.x > c[0] - 90 && p.x < c[1]); setWheel(p, inT ? circle(rand(38, 52)) : [circle(80), hook(95), circle(60), hook(75)][p.k % 4]); p.botIn = 1.2; },
     };

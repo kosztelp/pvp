@@ -119,7 +119,7 @@ export const RENDER = {
         const e = this.d.end; if (e < x1) { const y = pts.find((q) => q[0] >= e)[1]; for (let i = 0; i < 2; i++) for (let k = 0; k < 11; k++) { ctx.fillStyle = (i + k) % 2 ? BONE : INK; ctx.fillRect(e + i * 20, y - 220 + k * 20, 20, 20); } }
         const v = this.wh[p.i]; if (v) { glow(ctx, p.x, p.y, 110, col, 0.45); ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.a); ctx.lineCap = ctx.lineJoin = 'round'; for (const [c, lw] of [[INK, 16], [col, 10], ['#ffffff', 3]]) { ctx.strokeStyle = c; ctx.lineWidth = lw; ctx.beginPath(); v.forEach((q, i) => ctx[i ? 'lineTo' : 'moveTo'](...q)); ctx.stroke(); } ctx.restore(); }
         char(ctx, G, { ...p, y: p.y - 40 }, 32, { still: 1, noName: 1 }); disc(ctx, p.x, p.y, 7, { fill: INK, stroke: '#fff', w: 3 }); ctx.restore();
-        if (!G.demo) text(ctx, G.who(p.i)?.name ?? '', ox + 22, oy + 28, 30, { a: 'left' }); if (!v) text(ctx, 'Rajzolj kereket', ox + w * 0.4, oy + h * 0.3, Math.min(54, w / 15)); else if (p.sk) text(ctx, 'Elakadt. Rajzolj másikat', ox + w * 0.4, oy + h * 0.25, Math.min(46, w / 18), { c: '#ffc766' }); ctx.fillStyle = INK; if (cols > 1) ctx.fillRect(W / 2 - 3, 0, 6, H); if (oy) ctx.fillRect(ox, oy - 3, w, 6);
+        if (!G.demo) text(ctx, G.who(p.i)?.name ?? '', ox + 22, oy + 28, 30, { a: 'left' }); if (!v) text(ctx, 'Rajzolj kereket', ox + w * 0.4, oy + h * 0.3, Math.min(54, w / 15)); else if (p.pc) text(ctx, `${p.pc}. hely`, ox + w * 0.5, oy + h * 0.25, Math.min(64, w / 13), { c: '#ffc766' }); else if (p.sk) text(ctx, 'Elakadt. Rajzolj másikat', ox + w * 0.4, oy + h * 0.25, Math.min(46, w / 18), { c: '#ffc766' }); ctx.fillStyle = INK; if (cols > 1) ctx.fillRect(W / 2 - 3, 0, 6, H); if (oy) ctx.fillRect(ox, oy - 3, w, 6);
       }
     },
   },
