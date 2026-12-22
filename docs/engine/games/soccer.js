@@ -1,44 +1,54 @@
 import { moveTop, circleRect, bump, unit, clamp, dist, steer, R1 } from '../lib.js';
-const X0 = 110, X1 = 1490, Y0 = 90, Y1 = 850, GY0 = 340, GY1 = 600, POST = 8;
+const X0 = 110, X1 = 1490, Y0 = 90, Y1 = 850, GY0 = 340, GY1 = 600, POST = 8, CR = 96, BTN = 44, BALL = 19;
+/** A fakeret lekerekített sarka: ami belelógna, azt visszatolja és visszapattintja. */
+function corner(o, e) {
+  const cx = o.x < X0 + CR ? X0 + CR : o.x > X1 - CR ? X1 - CR : null, cy = o.y < Y0 + CR ? Y0 + CR : o.y > Y1 - CR ? Y1 - CR : null; if (cx === null || cy === null) return;
+  const dx = o.x - cx, dy = o.y - cy, d = Math.hypot(dx, dy), max = CR - o.r; if (d <= max) return; const nx = dx / d, ny = dy / d, v = o.vx * nx + o.vy * ny; o.x = cx + nx * max; o.y = cy + ny * max; if (v > 0) { o.vx -= (1 + e) * v * nx; o.vy -= (1 + e) * v * ny; }
+}
 export default {
-  id: 'soccer', name: 'Aréna', cat: 'vs', kind: 'csapat', bg: '#0b2419', time: 100, even: true, teams: true,
-  how: 'Két csapat, két kapu. Az utolsó fél percben bejön a második labda.',
-  pad: { kind: 'stick', a: 'Lövés', b: 'Becsúszás' },
+  id: 'soccer', name: 'Gombfoci', cat: 'vs', kind: 'csapat', bg: '#0b2419', time: 100, even: true, teams: true,
+  how: 'Told a gombod, és pöccintsd kapura a labdát. Az utolsó fél percben bejön a második labda.',
+  pad: { kind: 'stick', a: 'Lövés', b: 'Pöccintés' },
   create(g) {
     const goals = [0, 0]; let balls = [], pause = 0, two = false;
-    const ball = (x = 800, y = 470) => ({ i: balls.length, x, y, vx: 0, vy: 0, r: 26 });
+    const ball = (x = 800, y = 470) => ({ i: balls.length, x, y, vx: 0, vy: 0, r: BALL, sx: x, sy: y, st: 0, free: 0 });
     const reset = () => { balls = two ? [ball(800, 300), { ...ball(800, 640), i: 1 }] : [ball()]; const c = [0, 0]; g.P.forEach((p) => { const k = c[p.team]++, m = g.P.filter((q) => q.team === p.team).length; p.x = p.team ? 1150 + (k % 2) * 130 : 450 - (k % 2) * 130; p.y = 470 + (k - (m - 1) / 2) * 150; p.vx = p.vy = 0; p.face = p.team ? -1 : 1; p.dir = p.team ? Math.PI : 0; }); };
-    g.P.forEach((p, i) => { p.r = 38; p.team = i % 2; p.kc = p.sc = 0; }); reset();
+    g.P.forEach((p, i) => { p.r = BTN; p.team = i % 2; p.kc = p.sc = 0; }); reset();
     const inGoal = (b) => b.y > GY0 && b.y < GY1;
     return {
-      init: () => ({ f: [X0, X1, Y0, Y1, GY0, GY1] }),
+      init: () => ({ f: [X0, X1, Y0, Y1, GY0, GY1, CR] }),
       step(dt) {
         if (!two && g.t > g.def.time - 30) { two = true; balls.push({ ...ball(800, Y0 + 60), i: 1 }); g.fx('alarm', 800, 150); }
         if (pause > 0) { pause -= dt; if (pause <= 0) reset(); }
         for (const p of g.P) {
-          p.kc = Math.max(0, p.kc - dt); p.sc = Math.max(0, p.sc - dt); moveTop(p, dt, { acc: 2500, drag: 5.8 });
+          p.kc = Math.max(0, p.kc - dt); p.sc = Math.max(0, p.sc - dt); moveTop(p, dt, { acc: 1800, drag: 4.1 });
           if (p.hit.b && !p.sc) { const [x, y] = unit(p.in.x, p.in.y, Math.cos(p.dir), Math.sin(p.dir)); p.vx += x * 900; p.vy += y * 900; p.sc = 1.5; g.fx('dash', p.x, p.y, p.i); }
-          p.x = clamp(p.x, 40, 1560); p.y = clamp(p.y, Y0 - 25, Y1 + 15);
+          
           if (p.hit.a && !p.kc) {
             p.kc = 0.35;
-            for (const b of balls) if (dist(p, b) < p.r + b.r + 48) { const [bx, by] = unit(b.x - p.x, b.y - p.y), m = Math.hypot(p.in.x, p.in.y), [x, y] = m > 0.3 ? unit(bx * 0.4 + p.in.x, by * 0.4 + p.in.y) : [bx, by]; b.vx = x * 1150; b.vy = y * 1150; g.fx('kick', b.x, b.y, p.i); g.buzz(p, 40); }
+            for (const b of balls) if (!b.free && dist(p, b) < p.r + b.r + 48) { const [bx, by] = unit(b.x - p.x, b.y - p.y), m = Math.hypot(p.in.x, p.in.y), [x, y] = m > 0.3 ? unit(bx * 0.4 + p.in.x, by * 0.4 + p.in.y) : [bx, by]; b.vx = x * 1150; b.vy = y * 1150; g.fx('kick', b.x, b.y, p.i); g.buzz(p, 40); }
           }
         }
         for (let i = 0; i < g.P.length; i++) for (let j = i + 1; j < g.P.length; j++) if (bump(g.P[i], g.P[j], 0.9) > 420) g.fx('hit', g.P[i].x, g.P[i].y, i);
         for (const b of balls) {
           const f = Math.exp(-0.75 * dt); b.vx *= f; b.vy *= f; b.x += b.vx * dt; b.y += b.vy * dt;
-          for (const p of g.P) bump(p, b, 0.7, 4, 1);
+          if (!b.free) for (const p of g.P) bump(p, b, 0.7, 4, 1);
           const s = Math.hypot(b.vx, b.vy); if (s > 1300) { b.vx *= 1300 / s; b.vy *= 1300 / s; }
           if (b.y < Y0 + b.r) { b.y = Y0 + b.r; b.vy = Math.abs(b.vy) * 0.8; } if (b.y > Y1 - b.r) { b.y = Y1 - b.r; b.vy = -Math.abs(b.vy) * 0.8; }
           for (const x of [X0, X1]) for (const y of [GY0, GY1]) { const v = bump(b, { x, y, vx: 0, vy: 0, r: POST }, 0.8, 1, 1e6); if (v > 200) g.fx('tick', x, y); }
+          corner(b, 0.8);
           if (b.x < X0 || b.x > X1) { const lo = GY0 + b.r, hi = GY1 - b.r; if (b.y > GY0 - POST && b.y < lo) { b.y = lo; b.vy = Math.abs(b.vy) * 0.4; } if (b.y < GY1 + POST && b.y > hi) { b.y = hi; b.vy = -Math.abs(b.vy) * 0.4; } }
           if (!inGoal(b)) { if (b.x < X0 + b.r) { b.x = X0 + b.r; b.vx = Math.abs(b.vx) * 0.8; } if (b.x > X1 - b.r) { b.x = X1 - b.r; b.vx = -Math.abs(b.vx) * 0.8; } }
           else if (pause <= 0 && (b.x < X0 - b.r || b.x > X1 + b.r)) { const t = b.x < 800 ? 1 : 0; goals[t]++; pause = 1.5; g.fx('goal', b.x, b.y, g.P.find((p) => p.team === t)?.i ?? -1); g.P.forEach((p) => { p.score = goals[p.team]; g.buzz(p, 200); }); }
           b.x = clamp(b.x, 45, 1555);
+          if (Math.hypot(b.x - b.sx, b.y - b.sy) > 40) { b.sx = b.x; b.sy = b.y; b.st = 0; } // beszorult labda: másfél másodperc után kiugrik a tömegből
+          else if (pause <= 0 && (b.st += dt) > 1.5 && g.P.some((p) => dist(p, b) < p.r + b.r + 6)) { const [x, y] = unit(800 - b.x + (Math.random() - 0.5) * 500, 470 - b.y + (Math.random() - 0.5) * 500); b.vx = x * 900; b.vy = y * 900; b.free = 0.35; b.st = 0; g.fx('jump', b.x, b.y); }
+          b.free = Math.max(0, b.free - dt);
         }
         if (balls.length > 1) bump(balls[0], balls[1], 0.9);
+        for (const p of g.P) { const x = clamp(p.x, X0 + BTN, X1 - BTN), y = clamp(p.y, Y0 + BTN, Y1 - BTN); if (x !== p.x) { p.x = x; p.vx *= -0.35; } if (y !== p.y) { p.y = y; p.vy *= -0.35; } corner(p, 0.35); } // a gomb a kereten belül marad
       },
-      pl: (p) => ({ tm: p.team }), snap: () => ({ o: balls.map((b) => ({ i: b.i, x: R1(b.x), y: R1(b.y), r: b.r })), g: goals }),
+      pl: (p) => ({ tm: p.team, r: BTN }), snap: () => ({ o: balls.map((b) => ({ i: b.i, x: R1(b.x), y: R1(b.y), r: b.r })), g: goals }),
       bot(p) {
         const b = [...balls].sort((x, y) => dist(p, x) - dist(p, y))[0], gx = p.team ? X0 : X1, own = p.team ? X1 : X0, mates = g.P.filter((q) => q.team === p.team);
         const first = mates.reduce((a, q) => (dist(q, b) < dist(a, b) ? q : a), p) === p;

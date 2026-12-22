@@ -64,6 +64,34 @@ const byY = (a) => [...a].sort((p, q) => p.y - q.y);
 function shots(ctx, G, o) { for (const b of o) { glow(ctx, b.x, b.y, b.r * 4, G.col(b.c), 0.8); disc(ctx, b.x, b.y, b.r, { fill: '#fff' }); } }
 const shieldRing = (ctx, p, r, c) => { for (let i = 0; i < 3; i++) poly(ctx, ngon(p.x, p.y - 4, r + i * 9, 6, now / 500 + i * 0.12), { stroke: rgba(c, 0.95 - i * 0.3), w: 4 - i }); };
 
+// --- gombfoci: posztó, fakeret, esztergált gombok ---
+const TEAM = ['#e8402f', '#2f7bf0']; let table = null; const bodies = [];
+function pitch([x0, x1, y0, y1, a, b, cr]) {
+  const c = layer(), wood = c.createLinearGradient(0, 0, 0, H), field = (o = 0) => { c.beginPath(); c.roundRect(x0 - o, y0 - o, x1 - x0 + o * 2, y1 - y0 + o * 2, cr + o); };
+  wood.addColorStop(0, '#5a3820'); wood.addColorStop(0.5, '#472a17'); wood.addColorStop(1, '#301b0e'); c.fillStyle = wood; c.fillRect(0, 0, W, H);
+  for (let i = 0; i < 190; i++) { const y = (i / 190) * H, q = hash(i, 5); c.strokeStyle = q > 0 ? `rgba(255,205,140,${q * 0.16})` : `rgba(0,0,0,${-q * 0.4})`; c.lineWidth = 1 + Math.abs(q) * 4; c.beginPath(); for (let x = 0; x <= W; x += 80) c[x ? 'lineTo' : 'moveTo'](x, y + Math.sin(x / 260 + i * 0.13) * 5 + Math.sin(x / 90 + i) * 1.2); c.stroke(); }
+  for (const x of [x0 - 88, x1]) { c.fillStyle = '#0d2417'; c.fillRect(x, a, 88, b - a); c.strokeStyle = 'rgba(255,255,255,.34)'; c.lineWidth = 1.5; for (let i = 0; i <= 88; i += 11) { c.beginPath(); c.moveTo(x + i, a); c.lineTo(x + i, b); c.stroke(); } for (let y = a; y <= b; y += 13) { c.beginPath(); c.moveTo(x, y); c.lineTo(x + 88, y); c.stroke(); } }
+  c.save(); c.shadowColor = 'rgba(0,0,0,.8)'; c.shadowBlur = 16; field(9); c.fillStyle = '#d6a869'; c.fill(); c.restore(); field(5); c.fillStyle = '#7d5230'; c.fill();
+  for (const x of [x0 - 12, x1 - 1]) { c.fillStyle = '#17492e'; c.fillRect(x, a, 13, b - a); }
+  c.save(); field(); c.clip(); const f = c.createRadialGradient(800, 400, 80, 800, 470, 900); f.addColorStop(0, '#2f8a56'); f.addColorStop(0.6, '#1f6a40'); f.addColorStop(1, '#124529'); c.fillStyle = f; c.fillRect(x0, y0, x1 - x0, y1 - y0);
+  c.lineWidth = 1; for (let i = 0; i < 9000; i++) { const x = x0 + (hash(i, 1) + 0.5) * (x1 - x0), y = y0 + (hash(i, 2) + 0.5) * (y1 - y0), t = hash(i, 3) * 7; c.strokeStyle = i % 2 ? 'rgba(210,255,220,.075)' : 'rgba(0,20,8,.13)'; c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(t) * 8, y + Math.sin(t) * 8); c.stroke(); }
+  const L = 'rgba(244,247,238,.82)', m = (y0 + y1) / 2; c.strokeStyle = L; c.lineWidth = 4; field(-13); c.stroke(); poly(c, [[800, y0 + 13], [800, y1 - 13]], { close: false, stroke: L, w: 4 }); disc(c, 800, m, 112, { stroke: L, w: 4 }); disc(c, 800, m, 7, { fill: L });
+  for (const [x, k] of [[x0 + 13, 1], [x1 - 13, -1]]) { c.strokeStyle = L; c.lineWidth = 4; c.strokeRect(k > 0 ? x : x - 205, m - 215, 205, 430); c.strokeRect(k > 0 ? x : x - 88, m - 130, 88, 260); disc(c, x + k * 145, m, 6, { fill: L }); c.beginPath(); const q = Math.acos(60 / 112); c.arc(x + k * 145, m, 112, k > 0 ? -q : Math.PI - q, k > 0 ? q : Math.PI + q); c.strokeStyle = L; c.stroke(); }
+  c.shadowColor = 'rgba(0,0,0,.75)'; c.shadowBlur = 22; c.lineWidth = 6; c.strokeStyle = 'rgba(0,0,0,.55)'; field(4); c.stroke(); c.restore();
+  for (const [x, k, t] of [[x0, -1, 0], [x1, 1, 1]]) { poly(c, [[x, a], [x + k * 88, a], [x + k * 88, b], [x, b]], { close: false, stroke: TEAM[t], w: 9 }); poly(c, [[x, a], [x + k * 88, a], [x + k * 88, b], [x, b]], { close: false, stroke: 'rgba(255,255,255,.45)', w: 2 }); for (const y of [a, b]) { disc(c, x + 3, y + 4, 9, { fill: 'rgba(0,0,0,.5)' }); disc(c, x, y, 8, { fill: '#ffffff' }); } }
+  return c.canvas;
+}
+/** Esztergált műanyag gomb felülről: perem, vájat, csapatszín, középen a játékos jele. */
+function body(t) {
+  if (bodies[t]) return bodies[t]; const v = document.createElement('canvas'); v.width = v.height = 300; const c = v.getContext('2d'), col = TEAM[t]; c.translate(150, 150); c.scale(1.5, 1.5);
+  const g = c.createLinearGradient(-60, -80, 60, 80); g.addColorStop(0, mixHex(col, '#ffffff', 0.5)); g.addColorStop(0.45, col); g.addColorStop(1, mixHex(col, '#0a0d13', 0.6)); disc(c, 0, 0, 100, { fill: g });
+  const h = c.createLinearGradient(-60, -80, 60, 80); h.addColorStop(0, mixHex(col, '#0a0d13', 0.55)); h.addColorStop(1, mixHex(col, '#ffffff', 0.3)); disc(c, 0, 0, 84, { fill: h }); disc(c, 0, 0, 79, { fill: mixHex(col, '#0a0d13', 0.12) }); disc(c, 0, 0, 71, { stroke: '#f3ecdb', w: 6 }); disc(c, 0, 0, 62, { fill: '#10141c', stroke: 'rgba(0,0,0,.5)', w: 3 });
+  c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineCap = 'round'; c.lineWidth = 5; c.beginPath(); c.arc(0, 0, 92, -2.6, -1.5); c.stroke(); return (bodies[t] = v);
+}
+function button(ctx, G, p) {
+  const w = G.who(p.i), r = p.r, s = w && sprite(w.id, w.c); ctx.fillStyle = 'rgba(0,0,0,.42)'; ctx.beginPath(); ctx.arc(p.x + 7, p.y + 10, r, 0, TAU); ctx.fill(); ctx.imageSmoothingQuality = 'high'; ctx.drawImage(body(p.tm), p.x - r, p.y - r, r * 2, r * 2); if (s) { const z = r * 1.5; ctx.drawImage(s, p.x - z / 2, p.y - z / 2 - 1, z, z); }
+}
+
 export const RENDER = {
   lobby: { draw() {} },
   sumo: { draw(ctx, G, s) {
@@ -128,11 +156,12 @@ export const RENDER = {
   } },
   paint: { init(d, G) { const c = (this.c = layer()); floor(c, '#b9bdb8', '#dcdfd9', '#0a0d13', 0.09, 2); d.grid.forEach((v, i) => { if (v >= 0) { c.fillStyle = G.col(v); c.fillRect((i % 80) * 20, Math.floor(i / 80) * 20, 21, 21); } }); },
     snap(s, G) { const c = this.c; for (const [i, x, y, r] of s.sp) { c.fillStyle = mixHex(G.col(i), '#0a0d13', 0.08); c.beginPath(); if (r < 100) c.arc(x, y, r, 0, TAU); else for (let k = 0; k < 60; k++) { const a = (k / 60) * TAU, q = r * (k % 3 ? 0.95 : 1 + Math.abs(hash(k, x, y)) * 0.5); c.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } c.fill(); } }, draw(ctx, G, s) { ctx.drawImage(this.c.canvas, 0, 0); for (const p of byY(s.p)) { if (p.c) disc(ctx, p.x, p.y - 4, 55, { stroke: 'rgba(10,13,19,.65)', w: 3 }); char(ctx, G, p, 38, { day: 1, rot: p.st ? now / 90 : 0 }); } } },
-  soccer: { init(d) { this.f = d.f; }, draw(ctx, G, s) {
-    const [x0, x1, y0, y1, a, b] = this.f, L = 'rgba(238,240,234,.75)'; floor(ctx, '#06150e', '#1a5c3d', '#c8ffe2', 0.05, 6); for (let i = 0; i < 12; i += 2) { ctx.fillStyle = 'rgba(255,255,255,.025)'; ctx.fillRect(x0 + (i * (x1 - x0)) / 12, y0, (x1 - x0) / 12, y1 - y0); } for (const [x, y] of [[60, 30], [1540, 30], [60, 880], [1540, 880]]) glow(ctx, x, y, 420, '#e9ffd8', 0.22);
-    ctx.strokeStyle = L; ctx.lineWidth = 4; ctx.strokeRect(x0, y0, x1 - x0, y1 - y0); poly(ctx, [[800, y0], [800, y1]], { close: false, stroke: L, w: 4 }); disc(ctx, 800, 470, 110, { stroke: L, w: 4 }); for (const [x, c] of [[x0 - 80, '#ff4b3e'], [x1, '#3f8cff']]) { ctx.fillStyle = rgba(c, 0.25); ctx.fillRect(x, a, 80, b - a); ctx.strokeStyle = c; ctx.lineWidth = 5; ctx.strokeRect(x, a, 80, b - a); glow(ctx, x + 40, 470, 190, c, 0.4); } for (const x of [x0, x1]) for (const y of [a, b]) disc(ctx, x, y, 8, { fill: BONE, stroke: INK, w: 2 });
-    ctx.globalAlpha = 0.16; text(ctx, s.g[0], 455, 480, 420, { o: null }); text(ctx, s.g[1], 1145, 480, 420, { o: null }); ctx.globalAlpha = 1;
-    for (const p of byY(s.p)) { disc(ctx, p.x, p.y + 10, 47, { stroke: p.tm ? '#3f8cff' : '#ff4b3e', w: 6 }); char(ctx, G, p, 38); } for (const q of s.o) { ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.beginPath(); ctx.ellipse(q.x + 6, q.y + 20, 24, 12, 0, 0, TAU); ctx.fill(); glow(ctx, q.x, q.y, 80, '#ffffff', 0.4); disc(ctx, q.x, q.y, q.r, { fill: BONE }); ctx.save(); ctx.beginPath(); ctx.arc(q.x, q.y, q.r, 0, TAU); ctx.clip(); for (let i = 0; i < 4; i++) disc(ctx, q.x + Math.sin(q.x / 30 + i * 1.6) * 18, q.y + Math.sin(q.y / 30 + i * 1.6) * 18, 7, { fill: '#39414d' }); ctx.restore(); }
+  soccer: { init(d) { this.f = d.f; table ??= pitch(d.f); }, draw(ctx, G, s) {
+    ctx.drawImage(table, 0, 0); for (const [i, x] of [[0, 752], [1, 848]]) { text(ctx, s.g[i], x, 48, 62, { o: null, c: 'rgba(0,0,0,.6)' }); text(ctx, s.g[i], x, 46, 62, { o: null, c: TEAM[i] }); } text(ctx, ':', 800, 42, 50, { o: null, c: '#d9b98c' });
+    for (const q of s.o) { ctx.fillStyle = 'rgba(0,0,0,.42)'; ctx.beginPath(); ctx.ellipse(q.x + 6, q.y + 9, q.r, q.r * 0.9, 0, 0, TAU); ctx.fill(); }
+    for (const p of byY(s.p)) button(ctx, G, p);
+    for (const q of s.o) { const g = ctx.createRadialGradient(q.x - 6, q.y - 7, 1, q.x, q.y, q.r); g.addColorStop(0, '#ffffff'); g.addColorStop(0.55, '#f1ead9'); g.addColorStop(1, '#b3a78d'); disc(ctx, q.x, q.y, q.r, { fill: g }); disc(ctx, q.x, q.y, q.r * 0.52, { stroke: 'rgba(90,75,50,.4)', w: 2 }); }
+    if (!G.demo) for (const p of s.p) text(ctx, G.who(p.i)?.name ?? '', p.x, p.y - p.r - 15, 21);
   } },
   memory: {
     grid(n) { const cols = n > 4 ? 4 : 2, rows = Math.ceil(n / cols), c = Math.min(1000 / cols, 780 / rows) - 24; return { cols, c, sx: 560 + (1000 - cols * (c + 24)) / 2, sy: 90 + (780 - rows * (c + 48)) / 2 }; },
