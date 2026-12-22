@@ -1,0 +1,65 @@
+import { moveTop, keepIn, circleRect, bump, unit, rand, pick, nearest, dist, angDiff, steer, R } from '../lib.js';
+const C = 100;
+const MAPS = [
+  ['................', '..##........##..', '..#..........#..', '......#..#......', '....#..##..#....', '......#..#......', '..#..........#..', '..##........##..', '................'],
+  ['................', '...#...##...#...', '...#........#...', '.....##..##.....', '..#..........#..', '.....##..##.....', '...#........#...', '...#...##...#...', '................'],
+];
+export default {
+  id: 'shooter', name: 'Radírháború', cat: 'vs', kind: 'harc', bg: '#7a4be0', time: 90,
+  how: 'Lődd a radírt! A falak széttörnek, három találat után kiradíroznak.',
+  pad: { kind: 'stick', a: 'Lövés', b: 'Vetődés' },
+  create(g) {
+    const map = pick(MAPS), walls = []; let bullets = [], items = [], id = 1, nextItem = 5;
+    map.forEach((row, y) => [...row].forEach((c, x) => { if (c === '#') walls.push({ i: walls.length, x: x * C, y: y * C, w: C, h: C, hp: 3 }); }));
+    const SP = [[60, 60], [1540, 840], [1540, 60], [60, 840], [800, 60], [800, 840], [60, 450], [1540, 450]];
+    const spawn = (p, first) => {
+      const s = first ? SP[p.i] : [...SP].sort((a, b) => Math.min(...g.P.filter((q) => q !== p && !(q.dead > 0)).map((q) => Math.hypot(q.x - b[0], q.y - b[1])), 9e9) - Math.min(...g.P.filter((q) => q !== p && !(q.dead > 0)).map((q) => Math.hypot(q.x - a[0], q.y - a[1])), 9e9))[0];
+      Object.assign(p, { x: s[0], y: s[1], vx: 0, vy: 0, hp: 3, dead: 0, inv: 1.4, cd: 0, dcd: 0, tri: 0, big: 0, dir: Math.atan2(450 - s[1], 800 - s[0]) });
+    };
+    g.P.forEach((p) => { p.r = 34; spawn(p, true); });
+    return {
+      init: () => ({ walls: walls.map((w) => [w.x, w.y, w.hp]) }),
+      step(dt) {
+        const live = walls.filter((w) => w.hp > 0);
+        for (const p of g.P) {
+          for (const k of ['inv', 'cd', 'dcd', 'tri', 'big']) p[k] = Math.max(0, p[k] - dt);
+          if (p.dead > 0) { p.dead -= dt; if (p.dead <= 0) spawn(p); continue; }
+          moveTop(p, dt, { acc: 2500, drag: 6.5 });
+          if (p.hit.b && !p.dcd) { const [x, y] = unit(p.in.x, p.in.y, Math.cos(p.dir), Math.sin(p.dir)); p.vx += x * 950; p.vy += y * 950; p.dcd = 1.4; p.inv = Math.max(p.inv, 0.22); g.fx('dash', p.x, p.y, p.i); }
+          keepIn(p); for (const w of live) circleRect(p, w);
+          if ((p.in.a || p.hit.a) && !p.cd) {
+            let a = p.dir; // enyhe célzássegéd
+            const e = g.P.filter((q) => q !== p && !(q.dead > 0)).map((q) => angDiff(a, Math.atan2(q.y - p.y, q.x - p.x))).sort((x, y) => Math.abs(x) - Math.abs(y))[0];
+            if (e !== undefined && Math.abs(e) < 0.3) a += e * 0.75;
+            for (const o of p.tri ? [-0.22, 0, 0.22] : [0]) bullets.push({ i: id++, o: p, x: p.x + Math.cos(a + o) * 40, y: p.y + Math.sin(a + o) * 40, vx: Math.cos(a + o) * 850, vy: Math.sin(a + o) * 850, r: p.big ? 24 : 12, n: 1, life: 1.6 });
+            p.cd = 0.3; g.fx('shot', p.x, p.y, p.i);
+          }
+          for (const it of items) if (dist(p, it) < 62) { it.gone = 1; p[it.k] = 7; g.fx('pick', it.x, it.y, p.i); }
+        }
+        for (let i = 0; i < g.P.length; i++) for (let j = i + 1; j < g.P.length; j++) if (!(g.P[i].dead > 0) && !(g.P[j].dead > 0)) bump(g.P[i], g.P[j], 0.2);
+        for (const b of bullets) {
+          b.life -= dt; b.x += b.vx * dt; b.y += b.vy * dt;
+          if (b.x < b.r || b.x > 1600 - b.r) { b.vx *= -1; b.n--; } if (b.y < b.r || b.y > 900 - b.r) { b.vy *= -1; b.n--; }
+          for (const w of live) if (w.hp > 0 && circleRect(b, w, 1)) { w.hp -= b.r > 20 ? 3 : 1; b.n--; w.ch = 1; g.fx(w.hp > 0 ? 'tick' : 'break', w.x + 50, w.y + 50); break; }
+          for (const p of g.P) {
+            if (p === b.o || p.dead > 0 || p.inv || dist(p, b) > p.r + b.r) continue;
+            b.life = 0; p.hp -= b.r > 20 ? 2 : 1; p.vx += b.vx * 0.5; p.vy += b.vy * 0.5; g.buzz(p, 80);
+            if (p.hp <= 0) { p.dead = 1.6; b.o.score++; g.fx('boom', p.x, p.y, p.i); } else g.fx('hit', p.x, p.y, b.o.i);
+            break;
+          }
+        }
+        bullets = bullets.filter((b) => b.life > 0 && b.n >= 0); items = items.filter((i) => !i.gone);
+        if (g.t > nextItem && items.length < 2) { nextItem = g.t + 7; const c = { i: id++, x: rand(200, 1400), y: rand(100, 800), r: 40, vx: 0, vy: 0, k: pick(['tri', 'big']) }; if (!live.some((w) => circleRect({ ...c }, w))) items.push(c); }
+      },
+      pl: (p) => ({ d: p.dead > 0 ? 1 : 0, v: p.inv ? 1 : 0, a: +p.dir.toFixed(2), hp: p.hp }),
+      snap() { const w = walls.filter((q) => q.ch).map((q) => { q.ch = 0; return [q.i, q.hp]; }); return { o: bullets.map((b) => ({ i: b.i, x: R(b.x), y: R(b.y), r: b.r, c: b.o.i })), it: items.map((i) => [R(i.x), R(i.y), i.k]), w }; },
+      bot(p, dt) {
+        const e = nearest(p, g.P.filter((q) => !(q.dead > 0))); if (!e) return;
+        p.wob = (p.wob ?? rand(6)) + dt; const d = dist(p, e), a = Math.atan2(e.y - p.y, e.x - p.x) + (d < 330 ? 1.5 : 0.5) * Math.sin(p.wob * 1.7);
+        p.in.x = Math.cos(a) * 0.8; p.in.y = Math.sin(a) * 0.8;
+        if (Math.abs(angDiff(p.dir, Math.atan2(e.y - p.y, e.x - p.x))) < 0.5 && Math.random() < 0.12) p.in.a = 1;
+        if (Math.random() < 0.006) p.in.b = 1;
+      },
+    };
+  },
+};

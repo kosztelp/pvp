@@ -1,0 +1,19 @@
+{
+  "name": "firkaliga",
+  "version": "1.0.0",
+  "description": "Partijáték: a telefon a kontroller, a karaktered a saját rajzod.",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server/index.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@fontsource-variable/shantell-sans": "^5.3.1",
+    "qrcode": "^1.5.4",
+    "ws": "^8.23.4"
+  }
+}

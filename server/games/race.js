@@ -1,0 +1,65 @@
+import { angDiff, clamp, bump, pick, dist, R } from '../lib.js';
+const TRACKS = [
+  [[180, 450], [240, 180], [560, 130], [760, 300], [980, 330], [1120, 150], [1400, 170], [1450, 450], [1380, 740], [1080, 760], [940, 600], [680, 580], [540, 750], [260, 740]],
+  [[800, 130], [1330, 120], [1470, 290], [1270, 450], [1460, 620], [1330, 780], [900, 770], [770, 560], [600, 480], [440, 640], [260, 760], [120, 610], [190, 400], [130, 220], [330, 110]],
+];
+const HW = 72, LAPS = 4;
+function curve(pts, step = 10) {
+  const out = [];
+  for (let i = 0; i < pts.length; i++) {
+    const n = pts.length, [a, b, c, d] = [-1, 0, 1, 2].map((k) => pts[(i + k + n) % n]);
+    const m = Math.round(Math.hypot(c[0] - b[0], c[1] - b[1]) / step);
+    for (let k = 0; k < m; k++) { const t = k / m, q = (j) => 0.5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t ** 3); out.push([q(0), q(1)]); }
+  }
+  return out;
+}
+export default {
+  id: 'race', name: 'Körhinta GP', cat: 'vs', kind: 'verseny', bg: '#1fa35b', time: 110,
+  how: `${LAPS} kör. Arra mész, amerre a kart húzod. A turbó visszatölt, a tintafolt csúszik.`,
+  pad: { kind: 'stick', a: 'Turbó', b: 'Tintafolt' },
+  create(g) {
+    const line = curve(pick(TRACKS)), N = line.length, n = g.P.length; let blots = [], fin = 0, endAt = Infinity;
+    const at = (i) => line[((i % N) + N) % N];
+    g.P.forEach((p, i) => {
+      const k = -8 - 7 * Math.floor(i / 2), a = at(k), b = at(k + 1), h = Math.atan2(b[1] - a[1], b[0] - a[0]), s = i % 2 ? 30 : -30;
+      Object.assign(p, { r: 26, x: a[0] - Math.sin(h) * s, y: a[1] + Math.cos(h) * s, h, idx: ((k % N) + N) % N, prog: k, sp: 0, nit: 1, bc: 0, slip: 0, place: 0 });
+    });
+    return {
+      init: () => ({ line: line.map((q) => q.map(R)), hw: HW }),
+      step(dt) {
+        if (g.t < 0.2) return;
+        for (const p of g.P) {
+          p.bc = Math.max(0, p.bc - dt); p.slip = Math.max(0, p.slip - dt); p.nit = Math.min(1, p.nit + dt * 0.14);
+          let best = 1e9, bi = p.idx; for (let k = -15; k <= 25; k++) { const q = at(p.idx + k), d = Math.hypot(q[0] - p.x, q[1] - p.y); if (d < best) { best = d; bi = p.idx + k; } }
+          p.prog += bi - p.idx; p.idx = ((bi % N) + N) % N;
+          const mag = Math.min(1, Math.hypot(p.in.x, p.in.y)), off = best > HW + 8; p.boost = 0;
+          if (mag > 0.2 && !p.slip) p.h += clamp(angDiff(p.h, Math.atan2(p.in.y, p.in.x)), -4.6 * dt, 4.6 * dt);
+          let max = p.place ? 160 : 350 - (p.i === leader() ? 12 : 0);
+          if ((p.in.a || p.hit.a) && p.nit > 0.05 && mag > 0.2 && !p.place) { p.nit = Math.max(0, p.nit - dt * 0.75); max *= 1.5; p.boost = 1; }
+          if (off) max *= 0.42; if (p.slip) p.h += dt * 9;
+          p.sp += (mag * max - p.sp) * Math.min(1, dt * (mag * max < p.sp ? (off ? 6 : 2.2) : 2));
+          const g2 = p.slip ? 1 : 7; p.vx += (Math.cos(p.h) * p.sp - p.vx) * Math.min(1, g2 * dt); p.vy += (Math.sin(p.h) * p.sp - p.vy) * Math.min(1, g2 * dt);
+          p.x = clamp(p.x + p.vx * dt, 24, 1576); p.y = clamp(p.y + p.vy * dt, 24, 876);
+          if (Math.hypot(at(p.idx)[0] - p.x, at(p.idx)[1] - p.y) > 230) { const q = at(p.idx), q2 = at(p.idx + 2); p.x = q[0]; p.y = q[1]; p.sp = 0; p.vx = p.vy = 0; p.h = Math.atan2(q2[1] - q[1], q2[0] - q[0]); }
+          if (p.hit.b && !p.bc && !p.place) { p.bc = 5; blots.push({ x: p.x - Math.cos(p.h) * 60, y: p.y - Math.sin(p.h) * 60, t: 12, c: p.i }); g.fx('splat', p.x, p.y, p.i); }
+          for (const b of blots) if (!p.slip && dist(p, b) < 44 && b.t < 11.8) { p.slip = 0.8; b.t = 0; g.fx('slip', p.x, p.y, p.i); g.buzz(p, 200); }
+          const lap = Math.floor(p.prog / N); if (lap > (p.lap ?? 0) && !p.place) { p.lap = lap; if (lap < LAPS) g.fx('lap', p.x, p.y, p.i); }
+          if (!p.place && p.prog >= LAPS * N) { p.place = ++fin; g.fx('goal', p.x, p.y, p.i); if (fin === 1) endAt = g.t + 18; }
+          p.score = p.place ? 1e6 - p.place : R(p.prog); p.label = p.place ? `${p.place}. hely` : `${clamp((p.lap ?? 0) + 1, 1, LAPS)}/${LAPS}. kör`;
+        }
+        for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) if (bump(g.P[i], g.P[j], 0.6) > 150) g.fx('hit', g.P[i].x, g.P[i].y, i);
+        for (const b of blots) b.t -= dt; blots = blots.filter((b) => b.t > 0);
+        const hum = g.P.filter((p) => !p.bot);
+        if (fin === n || g.t > endAt || (hum.length && hum.every((p) => p.place) && fin >= Math.min(3, n))) g.finish();
+      },
+      pl: (p) => ({ a: +p.h.toFixed(2), n: +p.nit.toFixed(2), bo: p.boost ? 1 : 0 }),
+      snap: () => ({ bl: blots.map((b) => [R(b.x), R(b.y), b.c]) }),
+      bot(p) {
+        p.skill ??= 0.86 + Math.random() * 0.14; const q = at(p.idx + 13), k = at(p.idx + 30), a = Math.atan2(q[1] - p.y, q[0] - p.x);
+        p.in.x = Math.cos(a) * p.skill; p.in.y = Math.sin(a) * p.skill;
+        if (p.nit > 0.4 && Math.abs(angDiff(p.h, Math.atan2(k[1] - p.y, k[0] - p.x))) < 0.25) p.in.a = 1; if (Math.random() < 0.004) p.in.b = 1;
+      },
+    };
+    function leader() { let b = 0; g.P.forEach((p, i) => { if (p.prog > g.P[b].prog) b = i; }); return b; }
+  },
+};
