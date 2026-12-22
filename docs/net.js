@@ -1,8 +1,8 @@
 import { Peer, QR } from './vendor/net.js';
-import { PEER } from './config.js';
+import { PEER, TURN } from './config.js';
 const PREFIX = 'kontur-v3-', BEAT = 2000, DEAD = 9000, MAX = 64 * 1024;
-// Az alapértelmezett PeerJS-címek, plusz a tartalék (TURN) TCP-n is: sok mobilnet és vendégwifi letiltja az UDP-t.
-const TURN = { username: 'peerjs', credential: 'peerjsp' }, ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478', 'turn:eu-0.turn.peerjs.com:3478?transport=tcp'], ...TURN }], sdpSemantics: 'unified-plan' };
+// A PeerJS beépített tartalék (TURN) szervereinek címe megszűnt, ezért saját lista van. A STUN csak a közvetlen utat segít megtalálni.
+const ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }, ...TURN], sdpSemantics: 'unified-plan' };
 const options = () => ({ config: ICE, ...PEER });
 const LETTERS = 'ABCDEFGHJKLMNPRSTUVXYZ';
 export const newCode = () => [...crypto.getRandomValues(new Uint8Array(4))].map((b) => LETTERS[b % LETTERS.length]).join('');

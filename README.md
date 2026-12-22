@@ -72,7 +72,9 @@ A játék a nagy képernyő böngészőjében fut, a telefonok WebRTC-vel közve
 - ugyanazon a wifin a legbiztosabb; vendégwifi, szigorú céges hálózat vagy VPN megakadályozhatja (a telefon ilyenkor kiírja, mit lehet tenni, és hogy milyen útvonalat talált),
 - a szoba addig él, amíg a nagy képernyőn nyitva és **előtérben** van a játék lapja.
 
-Távolról is megy: a menü „Másik szoba” pontjával egy második képernyő is ugyanazt a játékot mutatja.
+Tartalék út (TURN) jelenleg nincs beállítva, mert a PeerJS ingyenes szerverei megszűntek. Ha a telefon mobilnetről vagy elszigetelt hálózatról jönne, a `docs/config.js` `TURN` listájába kell egy működő szerver.
+
+Ha a hálózat engedi, távolról is megy: a menü „Másik szoba” pontjával egy második képernyő is ugyanazt a játékot mutatja.
 
 ## Fejlesztés
 

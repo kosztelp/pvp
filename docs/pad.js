@@ -15,7 +15,7 @@ function linkInfo() {
   if ($('#link').hidden || stop) return; const sec = (Date.now() - since) / 1000, bad = sec > 7 || tries > 0, w = ws?.readyState === 0 ? ws : last, tv = w?.step === 'kepernyo';
   $('#lt').textContent = bad ? (tv ? 'Nem találom az utat a nagy képernyőhöz' : 'Nem érem el az internetet') : 'Kapcsolódás'; $('#ls').textContent = `${code} szoba. ${bad ? 'Közben tovább próbálkozom.' : 'Pár másodperc.'}`;
   $('#lh').hidden = !bad; $('#lh').replaceChildren(...(tv ? ['Csatlakozz ugyanarra a wifire, amin a nagy képernyő van.', 'Kapcsold ki a VPN-t és az adatforgalom-csökkentőt.', 'Vendégwifi nem jó: ott az eszközök nem látják egymást.', 'Ha így sem megy, oszd meg az egyik telefon netjét, és mindenki arra csatlakozzon, a nagy képernyő is.'] : ['Nézd meg, van-e internet a telefonon.', 'Kapcsold ki a VPN-t és a reklámszűrőt.', 'Próbáld a másik hálózaton: wifi helyett mobilnet, vagy fordítva.']).map((t) => { const l = document.createElement('li'); l.textContent = t; return l; }));
-  $('#lb').hidden = !bad; const f = (k) => (w?.paths.has(k) ? 'van' : 'nincs'); $('#ld').textContent = bad && tv ? `Helyi út: ${f('host')}, internetes: ${f('srflx')}, tartalék: ${f('relay')}` : '';
+  $('#lb').hidden = !bad; const f = (k) => (w?.paths.has(k) ? 'van' : 'nincs'); $('#ld').textContent = bad && tv ? `Helyi út: ${f('host')}, internetes: ${f('srflx')}${w?.paths.has('relay') ? ', tartalék: van' : ''}` : '';
 }
 setInterval(linkInfo, 500);
 function connect() {
