@@ -1,4 +1,4 @@
-import { TAU, rand, dist, moveTop, bump, nearest, steer, unit, R, lerp } from '../lib.js';
+import { TAU, rand, dist, moveTop, bump, nearest, steer, unit, R1, lerp } from '../lib.js';
 const CX = 800, CY = 470, FREE = 650, EXTRA = 350;
 /** FREE erősségig a lökés változatlan, fölötte lágyan telítődik: FREE + EXTRA a plafon. */
 const soften = (p, vx, vy) => { const dx = p.vx - vx, dy = p.vy - vy, d = Math.hypot(dx, dy); if (d <= FREE) return; const k = (FREE + EXTRA * Math.tanh((d - FREE) / EXTRA)) / d; p.vx = vx + dx * k; p.vy = vy + dy * k; };
@@ -33,7 +33,7 @@ export default {
         g.P.forEach((p, i) => soften(p, ...was[i])); // egyszerre több ütközés sem adódhat össze
       },
       pl: (p) => ({ d: p.dead > 0 ? 1 : 0, v: p.inv > 0 ? 1 : 0, sh: p.arm > 0 ? 1 : 0 }),
-      snap: () => ({ R: R(rad) }),
+      snap: () => ({ R: R1(rad) }),
       bot(p) {
         const e = nearest(p, g.P.filter((q) => !(q.dead > 0))), edge = Math.hypot(p.x - CX, p.y - CY);
         if (edge > rad * 0.72 || !e) { steer(p, CX, CY); p.in.b = edge > rad * 0.85 ? 1 : 0; return; }

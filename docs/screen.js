@@ -13,7 +13,7 @@ const $ = (s) => document.querySelector(s), el = (t, c, s) => { const e = docume
 const phoneScreen = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600;
 const amb = $('#amb').getContext('2d'); let ambN = 0;
 const cv = $('#cv'), ctx = cv.getContext('2d'), stage = $('#stage');
-let ws, st = null, games = [], ids = [], R = null, gameId = '', prev = null, cur = null, at = 0, parts = [], shake = 0, scale = 1, shown = 0;
+let ws, st = null, games = [], ids = [], R = null, gameId = '', cur = null, at = 0, parts = [], shake = 0, scale = 1, shown = 0;
 const gameNow = () => (gameId === 'lobby' ? demo?.id : gameId);
 const G = { get demo() { return gameId === 'lobby'; }, who: (i) => (gameId === 'lobby' ? CAST[i] : st?.players.find((p) => p.id === ids[i])), col: (i) => COLORS[G.who(i)?.c ?? 0] };
 
@@ -55,14 +55,15 @@ function on(m) {
   if (m.m === 'room') { games = m.games; if (guest) info = { url: m.url, qr: m.qr }; showCode(m.code); tiles(); if (st) slots(); }
   else if (m.m === 'art') { setArt(m.id, m.art); shown = 0; if (st) ui(); }
   else if (m.m === 'st') { const old = st?.phase; st = m; ui(old); }
-  else if (m.m === 'scene') { gameId = m.game; ids = m.ids; prev = cur = null; parts = []; demo = null; forget(); if (gameId === 'lobby') { R = null; wantDemo(); return; } R = RENDER[gameId]; R.init?.(m.init, G); }
+  else if (m.m === 'scene') { gameId = m.game; ids = m.ids; cur = null; parts = []; demo = null; forget(); if (gameId === 'lobby') { R = null; wantDemo(); return; } R = RENDER[gameId]; R.init?.(m.init, G); }
   else if (m.m === 'bye') note(m.why);
 }
 function snap(s) {
   if (gameId === 'lobby') { for (const p of s.p) $(`#squad [data-i="${p.i}"]`)?.classList.toggle('ping', !!p.wv); for (const e of s.ev) sfx(e[0]); return; }
   if (!R) return; push(s); for (const e of s.ev) fx(e); hud(s);
 }
-function push(s) { R.snap?.(s, G); prev = cur; cur = s; at = performance.now(); }
+let buf = [], clock = 0;
+function push(s) { R.snap?.(s, G); if (!cur) buf = []; cur = s; at = performance.now(); if (buf.length && buf.at(-1).k >= s.k) buf.pop(); buf.push(s); if (buf.length > 12) buf.shift(); }
 
 // --- a menü mögött élőben futó bemutató, csak ezen a képernyőn ---
 let demo = null, demoT = 0;
@@ -70,14 +71,14 @@ const CAST = [0, 1, 2, 3].map((i) => ({ id: `demo${i}`, name: '', c: i, bot: tru
 function startDemo(id) {
   try {
     CAST.forEach((p) => setArt(p.id, randomArt())); const m = new Match(byId[id], CAST); for (let i = 0; i < 150 && !m.done; i++) m.step(1 / 60);
-    forget(); parts = []; prev = cur = null; demo = { id, m, acc: 0, n: 0, end: performance.now() + (id === st.sel ? 40000 : 9000) }; R = RENDER[id]; R.init?.(m.game.init?.() ?? {}, G); push(m.snap());
+    forget(); parts = []; cur = null; demo = { id, m, acc: 0, n: 0, end: performance.now() + (id === st.sel ? 40000 : 9000) }; R = RENDER[id]; R.init?.(m.game.init?.() ?? {}, G); push({ ...m.snap(), k: 0 });
   } catch (e) { demo = null; R = null; console.error(e); }
 }
 const showcase = () => (games.some((g) => g.id === st.sel) ? st.sel : games[Math.floor(Math.random() * games.length)].id);
 function wantDemo() { clearTimeout(demoT); if (st?.phase !== 'lobby' || gameId !== 'lobby' || !games.length || demo?.sel === st.sel) return; demoT = setTimeout(() => { if (st.phase !== 'lobby' || gameId !== 'lobby') return; startDemo(showcase()); if (demo) demo.sel = st.sel; }, demo ? 220 : 0); }
 function runDemo(dt) {
   if (!demo) return; const { m } = demo; demo.acc += dt;
-  try { while (demo.acc >= 1 / 60) { demo.acc -= 1 / 60; m.step(1 / 60); if (++demo.n % 2 === 0) { const s = m.snap(); push(s); for (const e of s.ev) fx(e, true); } } } catch (e) { console.error(e); m.done = true; }
+  try { while (demo.acc >= 1 / 60) { demo.acc -= 1 / 60; m.step(1 / 60); if (++demo.n % 2 === 0) { const s = { ...m.snap(), k: demo.n }; push(s); for (const e of s.ev) fx(e, true); } } } catch (e) { console.error(e); m.done = true; }
   if (m.done || performance.now() > demo.end) { const { sel } = demo; startDemo(showcase()); if (demo) demo.sel = sel; }
 }
 
@@ -143,14 +144,17 @@ function drawParts(dt) {
 
 // --- képkocka ---
 const mix = (a, b, t) => { if (!a) return b; const o = { ...b }; if (Math.abs(b.x - a.x) + Math.abs(b.y - a.y) < 260) { o.x = a.x + (b.x - a.x) * t; o.y = a.y + (b.y - a.y) * t; } if (a.a !== undefined && b.a !== undefined) { let d = (b.a - a.a) % 6.28319; if (d > 3.1416) d -= 6.28319; if (d < -3.1416) d += 6.28319; o.a = a.a + d * t; } return o; };
-function blend() {
-  if (!prev) return cur; const t = Math.min(1, (performance.now() - at) / 34), s = { ...cur }; s.p = cur.p.map((p, i) => mix(prev.p[i], p, t)); for (const k of ['o', 'e']) if (cur[k]) { const m = new Map(prev[k]?.map((q) => [q.i, q])); s[k] = cur[k].map((q) => mix(m.get(q.i), q, t)); } for (const k of ['cam', 'ink', 'R']) if (cur[k] !== undefined && prev[k] !== undefined) s[k] = prev[k] + (cur[k] - prev[k]) * t; return s;
+/** Egyenletesen járó óra a pillanatképek mögött: a rajz akkor is sima, ha azok szabálytalanul érkeznek. A `k` hatvanad másodpercben számol. */
+function blend(dt) {
+  const now = cur.k + Math.min(4, (performance.now() - at) * 0.06), off = now - (guest && gameId !== 'lobby' ? 5 : 2.8) - clock; clock += Math.abs(off) > 12 ? off : dt * 60 + (off - dt * 60) * Math.min(1, dt * 5);
+  let i = buf.length - 1; while (i > 0 && buf[i - 1].k > clock) i--; const b = buf[i], a = buf[i - 1]; if (!a) return b;
+  const t = Math.max(0, Math.min(1, (clock - a.k) / (b.k - a.k))), s = { ...b }; s.p = b.p.map((p, j) => mix(a.p[j], p, t)); for (const q of ['o', 'e']) if (b[q]) { const m = new Map(a[q]?.map((v) => [v.i, v])); s[q] = b[q].map((v) => mix(m.get(v.i), v, t)); } for (const q of ['cam', 'ink', 'R']) if (b[q] !== undefined && a[q] !== undefined) s[q] = a[q] + (b[q] - a[q]) * t; return s;
 }
 let last = performance.now();
 function loop(t) {
   requestAnimationFrame(loop); const dt = Math.max(0, Math.min(0.05, (t - last) / 1000)); last = t; const z = cv.width / 1600; ctx.setTransform(z, 0, 0, z, 0, 0); ctx.fillStyle = '#07090d'; ctx.fillRect(0, 0, 1600, 900); if (st) local.update(); if (gameId === 'lobby') runDemo(dt); if (!cur || !R || !st) return; beginFrame(t);
   if (shake > 0.5) { ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake); shake *= Math.exp(-dt * 9); } if (kick > 0.001) { const k = 1 + kick; ctx.translate(800, 450); ctx.scale(k, k); ctx.translate(-800, -450); kick *= Math.exp(-dt * 6); }
-  ctx.save(); try { const s = blend(); R.draw(ctx, G, s); if (st.phase === 'play' && st.twist?.[0] === 'dark') blackout(ctx, s); if (st.phase === 'play') local.draw(ctx, area); } catch (e) { if (!shown++) console.error(e); } ctx.restore(); drawParts(dt); if (++ambN % 4 === 0) amb.drawImage(cv, 0, 0, 48, 27); // a pálya színe kitölti a széleket
+  ctx.save(); try { const s = blend(dt); R.draw(ctx, G, s); if (st.phase === 'play' && st.twist?.[0] === 'dark') blackout(ctx, s); if (st.phase === 'play') local.draw(ctx, area); } catch (e) { if (!shown++) console.error(e); } ctx.restore(); drawParts(dt); if (++ambN % 6 === 0 && root.clientWidth / root.clientHeight > 1.64) amb.drawImage(cv, 0, 0, 16, 9); // a pálya színe kitölti a széleket
   if (st.phase === 'intro') { const n = Math.max(1, Math.ceil(6 - (performance.now() - introAt) / 1000)); if (n !== lastN) { lastN = n; $('#intro .n').textContent = n; $('#intro').classList.toggle('out', n <= 1); if (n <= 3) sfx('count'); } }
 }
 

@@ -26,3 +26,7 @@ test('Perem: a legdurvább összecsapás sem lő ki senkit', () => {
   const crash = (va, vb, arm) => { const g = duel('sumo'), [p, q] = g.P; Object.assign(p, { x: 765, y: 470, vx: va, vy: 0, dash: 0.3 }); Object.assign(q, { x: 845, y: 470, vx: vb, vy: 0, arm }); g.step(1 / 600); return q.vx - vb; };
   assert.ok(crash(1500, -1500, 0) <= 1010); assert.ok(crash(1500, 0, 0) <= 1010); assert.ok(crash(300, 0, 0) > 300); // a kisebb lökés ereje megmarad
 });
+test('Tűzpárbaj: a pálya hosszában oldalra lépve ki lehet térni a lövedék elől', () => {
+  const shot = (dodge) => { const g = duel('shooter'), [p, q] = g.P; Object.assign(p, { x: 300, y: 60, dir: 0, inv: 0 }); Object.assign(q, { x: 760, y: 60, inv: 0 }); g.input(p.id, { a: 1 }); g.step(1 / 60); g.input(p.id, {}); for (let i = 0; i < 90; i++) { if (dodge && i > 15) g.input(q.id, { y: 1 }); g.step(1 / 60); } return q.hp; }; // negyed másodperc reakcióidővel
+  assert.equal(shot(false), 2); assert.equal(shot(true), 3);
+});

@@ -1,4 +1,4 @@
-import { clamp, circleRect, R } from '../lib.js';
+import { clamp, circleRect, R, R1 } from '../lib.js';
 const LV = [
   { need: 10, from: [110, 40], goal: [1360, 800, 180], walls: [], path: [[60, 180], [1370, 690]] },
   { need: 12, from: [110, 40], goal: [1360, 800, 180], walls: [[560, 0, 40, 330], [1000, 490, 40, 410]], path: [[60, 200], [580, 385], [1020, 452], [1100, 510], [1370, 700]] },
@@ -39,7 +39,7 @@ export default {
         balls = balls.filter((b) => !b.gone); g.P.forEach((p) => { p.score = lv * 100 + got; p.label = ''; });
         if (got >= L.need) { pause = 1.8; g.fx('goal', L.goal[0] + 90, 780); g.P.forEach((p) => g.buzz(p, 200)); } else if (left <= 0) g.finish(false, `A ${lv + 1}. pályán ${got} golyó ért célba a ${L.need}-ből.`);
       },
-      pl: () => ({}), snap() { const ln = [...dirty].map((i) => [i, g.P[i].ln]); dirty.clear(); return { l: Math.max(0, Math.ceil(left)), lv, W: LV[lv].walls, F: LV[lv].from, G: LV[lv].goal, o: balls.map((b) => ({ i: b.i, x: R(b.x), y: R(b.y), a: +b.rot.toFixed(1) })), ln, got, need: LV[lv].need, hud: `${lv + 1}/${LV.length}. pálya` }; },
+      pl: () => ({}), snap() { const ln = [...dirty].map((i) => [i, g.P[i].ln]); dirty.clear(); return { l: Math.max(0, Math.ceil(left)), lv, W: LV[lv].walls, F: LV[lv].from, G: LV[lv].goal, o: balls.map((b) => ({ i: b.i, x: R1(b.x), y: R1(b.y), a: +b.rot.toFixed(1) })), ln, got, need: LV[lv].need, hud: `${lv + 1}/${LV.length}. pálya` }; },
     };
   },
 };

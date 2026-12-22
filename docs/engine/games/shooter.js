@@ -1,5 +1,5 @@
-import { moveTop, keepIn, circleRect, segDist, bump, unit, rand, pick, nearest, dist, angDiff, steer, R } from '../lib.js';
-const C = 100;
+import { moveTop, keepIn, circleRect, segDist, bump, unit, rand, pick, nearest, dist, angDiff, steer, clamp, R, R1 } from '../lib.js';
+const C = 100, SPEED = 470, LIFE = 2.7, TURN = 15; // a lövedék elől ki lehet térni
 const MAPS = [
   ['................', '..##........##..', '..#..........#..', '......#..#......', '....#..##..#....', '......#..#......', '..#..........#..', '..##........##..', '................'],
   ['................', '...#...##...#...', '...#........#...', '.....##..##.....', '..#..........#..', '.....##..##.....', '...#........#...', '...#...##...#...', '................'],
@@ -24,15 +24,15 @@ export default {
         for (const p of g.P) {
           for (const k of ['inv', 'cd', 'dcd', 'tri', 'big']) p[k] = Math.max(0, p[k] - dt);
           if (p.dead > 0) { p.dead -= dt; if (p.dead <= 0) spawn(p); continue; }
-          moveTop(p, dt, { acc: 2500, drag: 6.5 });
+          const from = p.dir; moveTop(p, dt, { acc: 2350, drag: 5.4 }); p.dir = from + clamp(angDiff(from, p.dir), -TURN * dt, TURN * dt); // puhább indulás, fékezés és fordulás
           if (p.hit.b && !p.dcd) { const [x, y] = unit(p.in.x, p.in.y, Math.cos(p.dir), Math.sin(p.dir)); p.vx += x * 950; p.vy += y * 950; p.dcd = 1.4; p.inv = Math.max(p.inv, 0.22); g.fx('dash', p.x, p.y, p.i); }
           keepIn(p); for (const w of live) circleRect(p, w);
           if ((p.in.a || p.hit.a) && !p.cd) {
             let a = p.dir; // enyhe célzássegéd
             const e = g.P.filter((q) => q !== p && !(q.dead > 0)).map((q) => angDiff(a, Math.atan2(q.y - p.y, q.x - p.x))).sort((x, y) => Math.abs(x) - Math.abs(y))[0];
-            if (e !== undefined && Math.abs(e) < 0.3) a += e * 0.75;
-            for (const o of p.tri ? [-0.22, 0, 0.22] : [0]) bullets.push({ i: id++, o: p, x: p.x + Math.cos(a + o) * 40, y: p.y + Math.sin(a + o) * 40, vx: Math.cos(a + o) * 850, vy: Math.sin(a + o) * 850, r: p.big ? 20 : 9, n: 1, life: 1.6 });
-            p.cd = 0.3; g.fx('shot', p.x, p.y, p.i);
+            if (e !== undefined && Math.abs(e) < 0.3) a += e * 0.6;
+            for (const o of p.tri ? [-0.22, 0, 0.22] : [0]) bullets.push({ i: id++, o: p, x: p.x + Math.cos(a + o) * 40, y: p.y + Math.sin(a + o) * 40, vx: Math.cos(a + o) * SPEED, vy: Math.sin(a + o) * SPEED, r: p.big ? 20 : 9, n: 1, life: LIFE });
+            p.cd = 0.42; g.fx('shot', p.x, p.y, p.i);
           }
           for (const it of items) if (dist(p, it) < p.r + 30) { it.gone = 1; p[it.k] = 7; g.fx('pick', it.x, it.y, p.i); }
         }
@@ -43,7 +43,7 @@ export default {
           for (const w of live) if (w.hp > 0 && circleRect(b, w, 1)) { w.hp -= b.r > 15 ? 3 : 1; b.n--; w.ch = 1; g.fx(w.hp > 0 ? 'tick' : 'break', w.x + 50, w.y + 50); break; }
           for (const p of g.P) {
             if (p === b.o || p.dead > 0 || p.inv || segDist(p.x, p.y, [px, py, b.x, b.y]) > p.r + b.r) continue;
-            b.life = 0; p.hp -= b.r > 15 ? 2 : 1; p.vx += b.vx * 0.5; p.vy += b.vy * 0.5; g.buzz(p, 80);
+            b.life = 0; p.hp -= b.r > 15 ? 2 : 1; p.vx += b.vx * 0.85; p.vy += b.vy * 0.85; g.buzz(p, 80);
             if (p.hp <= 0) { p.dead = 1.6; b.o.score++; g.fx('boom', p.x, p.y, p.i); } else g.fx('hit', p.x, p.y, b.o.i);
             break;
           }
@@ -52,7 +52,7 @@ export default {
         if (g.t > nextItem && items.length < 2) { nextItem = g.t + 7; const c = { i: id++, x: rand(200, 1400), y: rand(100, 800), r: 40, vx: 0, vy: 0, k: pick(['tri', 'big']) }; if (!live.some((w) => circleRect({ ...c }, w))) items.push(c); }
       },
       pl: (p) => ({ d: p.dead > 0 ? 1 : 0, v: p.inv ? 1 : 0, a: +p.dir.toFixed(2), hp: p.hp }),
-      snap() { const w = walls.filter((q) => q.ch).map((q) => { q.ch = 0; return [q.i, q.hp]; }); return { o: bullets.map((b) => ({ i: b.i, x: R(b.x), y: R(b.y), r: b.r, c: b.o.i })), it: items.map((i) => [R(i.x), R(i.y), i.k]), w }; },
+      snap() { const w = walls.filter((q) => q.ch).map((q) => { q.ch = 0; return [q.i, q.hp]; }); return { o: bullets.map((b) => ({ i: b.i, x: R1(b.x), y: R1(b.y), r: b.r, c: b.o.i })), it: items.map((i) => [R(i.x), R(i.y), i.k]), w }; },
       bot(p, dt) {
         const e = nearest(p, g.P.filter((q) => !(q.dead > 0))); if (!e) return;
         p.wob = (p.wob ?? rand(6)) + dt; const d = dist(p, e), a = Math.atan2(e.y - p.y, e.x - p.x) + (d < 330 ? 1.5 : 0.5) * Math.sin(p.wob * 1.7);

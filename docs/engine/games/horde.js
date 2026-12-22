@@ -1,4 +1,4 @@
-import { moveTop, keepIn, bump, unit, rand, nearest, dist, steer, angDiff, TAU, R } from '../lib.js';
+import { moveTop, keepIn, bump, unit, rand, nearest, dist, steer, angDiff, TAU, R, R1 } from '../lib.js';
 const K = { s: { hp: 2, r: 28, v: 95 }, f: { hp: 1, r: 22, v: 185 }, t: { hp: 9, r: 50, v: 60 }, b: { hp: 55, r: 95, v: 37 } };
 const WAVES = 5;
 export default {
@@ -36,7 +36,7 @@ export default {
         if (!up().length && n > 1) g.finish(false, `A ${wave}. hullámban mindenki elesett.`);
       },
       pl: (p) => ({ a: +p.dir.toFixed(2), v: p.inv ? 1 : 0, hp: p.hp, dn: p.down ? 1 : 0, rv: +p.rev.toFixed(2) }),
-      snap: () => ({ o: bs.map((b) => ({ i: b.i, x: R(b.x), y: R(b.y), r: b.r, c: b.o.i })), e: es.map((e) => ({ i: e.i, x: R(e.x), y: R(e.y), r: e.r, k: e.k, h: e.hit ? 1 : 0 })), hh: Math.ceil(heart.hp), hud: wave ? `${wave}/${WAVES}. hullám` : 'Készüljetek' }),
+      snap: () => ({ o: bs.map((b) => ({ i: b.i, x: R1(b.x), y: R1(b.y), r: b.r, c: b.o.i })), e: es.map((e) => ({ i: e.i, x: R1(e.x), y: R1(e.y), r: e.r, k: e.k, h: e.hit ? 1 : 0 })), hh: Math.ceil(heart.hp), hud: wave ? `${wave}/${WAVES}. hullám` : 'Készüljetek' }),
       bot(p) {
         const dn = nearest(p, g.P.filter((q) => q.down)); const e = [...es].sort((a, b) => dist(a, heart) + dist(a, p) - dist(b, heart) - dist(b, p))[0];
         if (dn && dist(p, dn) > 70 && !(e && dist(p, e) < 160)) { steer(p, dn.x, dn.y, 0.9); return; }

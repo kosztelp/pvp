@@ -7,7 +7,7 @@ export const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 export const shuffle = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 export const angDiff = (a, b) => { let d = (b - a) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return d; };
 export const nearest = (p, list) => { let b = null, bd = Infinity; for (const o of list) { if (o === p) continue; const d = dist(p, o); if (d < bd) { bd = d; b = o; } } return b; };
-export const R = Math.round;
+export const R = Math.round, R1 = (v) => Math.round(v * 10) / 10;
 
 /** Egységvektor; nulla hossznál az alapértelmezett irány. */
 export const unit = (x, y, dx = 1, dy = 0) => { const l = Math.hypot(x, y); return l < 1e-6 ? [dx, dy] : [x / l, y / l]; };

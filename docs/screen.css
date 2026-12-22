@@ -1,7 +1,7 @@
 html { overflow: hidden; }
 body { overflow: hidden; }
 #view { position: fixed; inset: 0; overflow: hidden; }
-#amb { position: fixed; inset: -6vmax; width: calc(100% + 12vmax); height: calc(100% + 12vmax); filter: blur(3vmax) brightness(.6); }
+#amb { position: fixed; inset: -6vmax; width: calc(100% + 12vmax); height: calc(100% + 12vmax); opacity: .55; }
 body.idle { cursor: none; }
 #stage { position: absolute; left: 0; top: 0; width: 1600px; height: 980px; transform-origin: 0 0; overflow: hidden; }
 #stage > * { position: absolute; }

@@ -1,4 +1,4 @@
-import { stepPlat, clamp, rand, R } from '../lib.js';
+import { stepPlat, clamp, rand, R, R1 } from '../lib.js';
 const LEN = 250, TOP = -5200;
 export default {
   id: 'rope', name: 'Lánc', cat: 'coop', kind: 'mászás', bg: '#241014', time: 0,
@@ -35,7 +35,7 @@ export default {
         g.P.forEach((p) => { p.score = Math.max(p.score, R((780 - p.y) / 10)); p.label = `${p.score} m`; });
         const done = g.P.filter((p) => p.ground && p.ground.y === TOP).length; if (done === n || (done && n > 1 && done >= n - 1 && avg < TOP + 200)) { g.fx('goal', 800, cam + 200); g.finish(true, `Feljutottatok ${R(g.t)} másodperc alatt, ${lives} élettel.`); }
       },
-      pl: (p) => ({ v: p.inv ? 1 : 0, h: p.hold }), snap: () => ({ cam: R(cam), ink: R(ink), gone: plats.filter((q) => q.gone).map((q) => q.i), hud: `${Math.max(0, lives)} élet` }),
+      pl: (p) => ({ v: p.inv ? 1 : 0, h: p.hold }), snap: () => ({ cam: R1(cam), ink: R1(ink), gone: plats.filter((q) => q.gone).map((q) => q.i), hud: `${Math.max(0, lives)} élet` }),
       bot(p) {
         const low = Math.max(...g.P.map((q) => q.y)); p.in.x = p.in.y = 0;
         if (p.ground) {

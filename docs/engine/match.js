@@ -1,4 +1,4 @@
-import { W, H, R } from './lib.js';
+import { W, H, R, R1 } from './lib.js';
 
 /** Csavarok: egy-egy menetre érvényes meglepetésszabály. */
 export const TWISTS = { turbo: ['Turbó', 'Minden másfélszeres tempóban megy.'], dark: ['Áramszünet', 'Csak a saját fényetek világít.'], mirror: ['Tükör', 'Fordítva működik az irányítás.'] };
@@ -44,7 +44,7 @@ export class Match {
   snap() {
     const s = {
       l: this.def.time ? Math.max(0, Math.ceil(this.def.time - this.t)) : null,
-      p: this.P.map((p) => ({ i: p.i, x: R(p.x), y: R(p.y), f: p.face, ...this.game.pl?.(p) })),
+      p: this.P.map((p) => ({ i: p.i, x: R1(p.x), y: R1(p.y), f: p.face, ...this.game.pl?.(p) })),
       s: this.P.map((p) => p.label ?? p.score), ...this.game.snap?.(), ev: this.ev,
     };
     this.ev = [];

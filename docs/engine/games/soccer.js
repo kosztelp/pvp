@@ -1,4 +1,4 @@
-import { moveTop, circleRect, bump, unit, clamp, dist, steer, R } from '../lib.js';
+import { moveTop, circleRect, bump, unit, clamp, dist, steer, R1 } from '../lib.js';
 const X0 = 110, X1 = 1490, Y0 = 90, Y1 = 850, GY0 = 340, GY1 = 600, POST = 8;
 export default {
   id: 'soccer', name: 'Aréna', cat: 'vs', kind: 'csapat', bg: '#0b2419', time: 100, even: true, teams: true,
@@ -38,7 +38,7 @@ export default {
         }
         if (balls.length > 1) bump(balls[0], balls[1], 0.9);
       },
-      pl: (p) => ({ tm: p.team }), snap: () => ({ o: balls.map((b) => ({ i: b.i, x: R(b.x), y: R(b.y), r: b.r })), g: goals }),
+      pl: (p) => ({ tm: p.team }), snap: () => ({ o: balls.map((b) => ({ i: b.i, x: R1(b.x), y: R1(b.y), r: b.r })), g: goals }),
       bot(p) {
         const b = [...balls].sort((x, y) => dist(p, x) - dist(p, y))[0], gx = p.team ? X0 : X1, own = p.team ? X1 : X0, mates = g.P.filter((q) => q.team === p.team);
         const first = mates.reduce((a, q) => (dist(q, b) < dist(a, b) ? q : a), p) === p;

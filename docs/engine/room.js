@@ -124,8 +124,8 @@ export class Room {
       this.acc -= DT; this.n++;
       if (this.phase === 'lobby' || this.phase === 'play') this.match.step(DT);
       else { this.left -= DT; if (this.left <= 0) { if (this.phase === 'intro') { this.phase = 'play'; this.sync(); } else if (this.phase === 'result') this.next(); else this.toLobby(); } }
-      if (this.n % 2 === 0 && this.phase !== 'result' && this.phase !== 'podium') this.toScreens({ m: 's', ...this.match.snap() });
-      if (this.phase === 'play' && this.match.done) { this.toScreens({ m: 's', ...this.match.snap() }); this.end(); }
+      if (this.n % 2 === 0 && this.phase !== 'result' && this.phase !== 'podium') this.toScreens({ m: 's', k: this.n, ...this.match.snap() });
+      if (this.phase === 'play' && this.match.done) { this.toScreens({ m: 's', k: this.n, ...this.match.snap() }); this.end(); }
       if (this.n % 300 === 0 && this.phase === 'lobby') { const k = this.players.length; this.sweep(); if (k !== this.players.length) this.sync(); }
     }
   }
