@@ -5,9 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#eaf1ff">
 <title>Firkaliga kontroller</title>
-<link rel="icon" href="/icon.svg">
-<link rel="stylesheet" href="/base.css">
-<link rel="stylesheet" href="/pad.css">
+<link rel="icon" href="./icon.svg">
+<link rel="stylesheet" href="./base.css">
+<link rel="stylesheet" href="./editor.css">
+<link rel="stylesheet" href="./pad.css">
 </head>
 <body>
 <main id="enter" hidden><h1>Melyik szobába mész?</h1><p>A négybetűs kód a nagy képernyőn van, a QR-kód alatt.</p><form><input id="code" maxlength="4" autocapitalize="characters" autocomplete="off" aria-label="Szobakód"><p class="err" role="alert"></p><button class="go">Tovább</button></form></main>
@@ -26,6 +27,6 @@
 </main>
 <dialog id="pick"><h2>Mivel játsszunk?</h2><div id="list"></div><button class="go" id="shut">Bezárás</button></dialog>
 <p id="net" role="alert" hidden></p>
-<script type="module" src="/pad.js"></script>
+<script type="module" src="./pad.js"></script>
 </body>
 </html>

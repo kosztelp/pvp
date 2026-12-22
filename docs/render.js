@@ -82,7 +82,9 @@ export const RENDER = {
     ctx.drawImage(this.c, 0, 0); for (const [x, y, c] of s.bl) blob(ctx, x, y, 30, { fill: G.col(c), n: 11, rough: 0.4, seed: x, w: 4 });
     for (const p of byY(s.p)) { ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.a); ctx.fillStyle = INK; for (const [x, y] of [[-20, -24], [16, -24], [-20, 15], [16, 15]]) ctx.fillRect(x - 8, y, 18, 9); if (p.bo) poly(ctx, [[-34, -9], [-62 - Math.random() * 22, 0], [-34, 9]], { fill: '#ffe14d', w: 4 }); poly(ctx, [[-33, -17], [20, -17], [38, -8], [38, 8], [20, 17], [-33, 17]], { fill: G.col(p.i), w: 5, k: 2 }); ctx.restore(); char(ctx, G, { ...p, y: p.y - 14, f: Math.cos(p.a) < 0 ? -1 : 1 }, 25, { noLegs: 1, noLean: 1 }); ctx.fillStyle = '#fff'; ctx.fillRect(p.x - 25, p.y + 27, 50, 8); ctx.fillStyle = '#ffc21a'; ctx.fillRect(p.x - 25, p.y + 27, 50 * p.n, 8); }
   } },
-  wheel: { init(d) { this.d = d; this.wh = d.wh; this.cy = {}; }, snap(s) { for (const [i, v] of s.w) this.wh[i] = v; }, draw(ctx, G, s) {
+  wheel: {
+    area(s, i) { const n = s.p.length, cols = n > 3 ? 2 : 1, h = H / Math.ceil(n / cols), w = W / cols, z = Math.min(h * 0.55, 320); return { x: ((i % cols) + 1) * w - z - 14, y: Math.floor(i / cols) * h + 14, w: z, h: z }; },
+    init(d) { this.d = d; this.wh = d.wh; this.cy = {}; }, snap(s) { for (const [i, v] of s.w) this.wh[i] = v; }, draw(ctx, G, s) {
     const n = s.p.length, cols = n > 3 ? 2 : 1, rows = Math.ceil(n / cols), w = W / cols, h = H / rows, z = Math.min(1, h / 330), pts = this.d.pts;
     for (const p of s.p) {
       const ox = (p.i % cols) * w, oy = Math.floor(p.i / cols) * h, cx = p.x - (w / z) * 0.32; let gi = pts.findIndex((q) => q[0] > p.x); if (gi < 1) gi = 1; const gy = Math.min(pts[gi][1], pts[gi - 1][1], p.y + 60); this.cy[p.i] = this.cy[p.i] === undefined ? gy : this.cy[p.i] + (gy - this.cy[p.i]) * 0.07; const cy = this.cy[p.i] - (h / z) * 0.68;
@@ -94,7 +96,7 @@ export const RENDER = {
       const e = this.d.end; if (e < x1) { const y = pts.find((q) => q[0] >= e)[1]; for (let i = 0; i < 2; i++) for (let k = 0; k < 10; k++) { ctx.fillStyle = (i + k) % 2 ? '#fff' : INK; ctx.fillRect(e + i * 22, y - 220 + k * 22, 22, 22); } }
       const v = this.wh[p.i]; ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.a); if (v) { ctx.lineCap = ctx.lineJoin = 'round'; for (const [c, lw] of [[INK, 17], [G.col(p.i), 8]]) { ctx.strokeStyle = c; ctx.lineWidth = lw; ctx.beginPath(); v.forEach((q, i) => ctx[i ? 'lineTo' : 'moveTo'](...q)); ctx.stroke(); } } ctx.restore(); blob(ctx, p.x, p.y, 8, { fill: '#fff', w: 5, n: 8 });
       char(ctx, G, { ...p, y: p.y - 34, f: 1 }, 36, { noLegs: 1, noName: 1 }); ctx.restore();
-      const nm = G.who(p.i); text(ctx, nm?.name ?? '', ox + 22, oy + 28, 26, { a: 'left' }); if (!v) text(ctx, 'Rajzolj kereket a telefonodon!', ox + w / 2, oy + h * 0.3, Math.min(38, w / 21)); else if (p.sk) text(ctx, 'Elakadt! Rajzolj másikat!', ox + w / 2, oy + h * 0.25, Math.min(36, w / 21), { c: '#d4002a' });
+      const nm = G.who(p.i); text(ctx, nm?.name ?? '', ox + 22, oy + 28, 26, { a: 'left' }); if (!v) text(ctx, 'Rajzolj kereket!', ox + w * 0.4, oy + h * 0.3, Math.min(38, w / 21)); else if (p.sk) text(ctx, 'Elakadt! Rajzolj másikat!', ox + w / 2, oy + h * 0.25, Math.min(36, w / 21), { c: '#d4002a' });
       ctx.fillStyle = INK; if (cols > 1) ctx.fillRect(W / 2 - 3, 0, 6, H); if (oy) ctx.fillRect(ox, oy - 3, w, 6);
     }
   } },
@@ -109,11 +111,14 @@ export const RENDER = {
     for (const p of byY(s.p)) { blob(ctx, p.x, p.y + 36, 40, { fill: p.tm ? '#9cc3ff' : '#ff9b9b', w: 4 }); char(ctx, G, p, 38); }
     for (const q of s.o) { ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(q.x / 40); blob(ctx, 0, 0, q.r, { fill: '#fff', w: 6 }); blob(ctx, 0, 0, 9, { fill: INK, n: 5 }); for (let i = 0; i < 5; i++) { const t = (i / 5) * TAU; poly(ctx, [[Math.cos(t) * 11, Math.sin(t) * 11], [Math.cos(t) * 23, Math.sin(t) * 23]], { close: false, w: 4, k: 1 }); } ctx.restore(); }
   } },
-  memory: { init() { this.dr = {}; }, snap(s) { for (const [i, l] of s.dr) this.dr[i] = l; }, draw(ctx, G, s) {
+  memory: {
+    grid(n) { const cols = n > 4 ? 4 : 2, rows = Math.ceil(n / cols), c = Math.min(1000 / cols, 780 / rows) - 24; return { cols, c, sx: 560 + (1000 - cols * (c + 24)) / 2, sy: 90 + (780 - rows * (c + 48)) / 2 }; },
+    area(s, i) { if (s.ph !== 'draw') return null; const { cols, c, sx, sy } = this.grid(s.p.length); return { x: sx + (i % cols) * (c + 24), y: sy + Math.floor(i / cols) * (c + 52), w: c, h: c }; },
+    init() { this.dr = {}; }, snap(s) { for (const [i, l] of s.dr) this.dr[i] = l; }, draw(ctx, G, s) {
     sheet(ctx, '#ffd23f', '#ffffff60'); text(ctx, `${s.rd}/${s.of}. ábra`, 800, 46, 34); const big = s.ph === 'look', x = big ? 530 : 60, y = big ? 150 : 200, z = big ? 540 : 440; box(ctx, x, y, z, z, { fill: '#fff', w: 8 });
     if (s.sh) { ctx.save(); ctx.translate(x + z * 0.08, y + z * 0.08); ctx.scale((z * 0.84) / 200, (z * 0.84) / 200); strokeLines(ctx, s.sh.map((l) => [0, 7, ...l]), () => hash(Math.random(), 1, 1) * 1.2); ctx.restore(); text(ctx, s.nm, x + z / 2, y + z + 42, 40); } else { text(ctx, '?', x + z / 2, y + z / 2, 260, { o: null }); text(ctx, `${s.l}`, x + z / 2, y + z + 52, 70, { c: s.l < 5 ? '#d4002a' : INK }); }
     if (big) { text(ctx, `Jegyezd meg! ${s.l}`, 800, 800, 54); return; }
-    const n = s.p.length, cols = n > 4 ? 4 : 2, rows = Math.ceil(n / cols), c = Math.min(1000 / cols, 780 / rows) - 24, h = c + 44, sx = 560 + (1000 - cols * (c + 24)) / 2, sy = 90 + (780 - rows * (h + 4)) / 2;
+    const { cols, c, sx, sy } = this.grid(s.p.length), h = c + 44;
     for (const p of s.p) { const px = sx + (p.i % cols) * (c + 24), py = sy + Math.floor(p.i / cols) * (h + 8); box(ctx, px, py, c, c, { fill: '#fff', stroke: INK, w: 6 }); ctx.save(); ctx.translate(px, py); ctx.scale(c / 200, c / 200); strokeLines(ctx, this.dr[p.i] || []); ctx.restore(); ctx.fillStyle = G.col(p.i); ctx.fillRect(px, py + c + 4, c, 32); text(ctx, G.who(p.i)?.name ?? '', px + c / 2, py + c + 21, 23); if (p.ls !== null) text(ctx, `${p.ls}`, px + c - 42, py + 36, 50, { c: '#d4002a' }); }
   } },
   horde: { draw(ctx, G, s) {
@@ -130,7 +135,9 @@ export const RENDER = {
     if (s.ink < s.cam + 960) { const p = []; for (let x = -20; x <= 1620; x += 40) p.push([x, s.ink + Math.sin(x / 70 + now / 300) * 11]); poly(ctx, [...p, [1620, s.cam + 1000], [-20, s.cam + 1000]], { fill: '#2b2870', w: 8 }); } ctx.restore();
     ctx.fillStyle = '#fff'; ctx.fillRect(1560, 60, 16, 780); ctx.strokeStyle = INK; ctx.lineWidth = 4; ctx.strokeRect(1560, 60, 16, 780); for (const p of s.p) { ctx.beginPath(); ctx.arc(1568, 60 + 780 * Math.max(0, Math.min(1, (p.y - t) / (740 - t))), 11, 0, TAU); ctx.fillStyle = G.col(p.i); ctx.fill(); ctx.stroke(); }
   } },
-  marble: { init() { this.ln = {}; }, snap(s) { for (const [i, l] of s.ln) this.ln[i] = l; }, draw(ctx, G, s) {
+  marble: {
+    area(s, i) { const w = W / s.p.length; return { x: i * w, y: 0, w, h: H }; },
+    init() { this.ln = {}; }, snap(s) { for (const [i, l] of s.ln) this.ln[i] = l; }, draw(ctx, G, s) {
     sheet(ctx, '#ffd3e4', '#ffffff90'); const n = s.p.length, w = W / n; for (const p of s.p) { ctx.globalAlpha = 0.13; ctx.fillStyle = G.col(p.i); ctx.fillRect(p.i * w, 0, w, H); ctx.globalAlpha = 1; if (p.i) { ctx.setLineDash([14, 14]); poly(ctx, [[p.i * w, 0], [p.i * w, H]], { close: false, w: 4, k: 0 }); ctx.setLineDash([]); } }
     for (const [x, y, a, b] of s.W) box(ctx, x, y - 8, a, b + 16, { fill: '#7b3fb5' });
     for (const p of s.p) for (const l of this.ln[p.i] || []) { ctx.lineCap = ctx.lineJoin = 'round'; for (const [c, lw] of [[INK, 17], [G.col(p.i), 9]]) { ctx.strokeStyle = c; ctx.lineWidth = lw; ctx.beginPath(); for (let i = 0; i < l.length; i += 2) ctx[i ? 'lineTo' : 'moveTo'](l[i], l[i + 1]); ctx.stroke(); } }

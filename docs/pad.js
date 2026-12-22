@@ -1,45 +1,36 @@
-import { drawArt, strokeLines, randomArt, COLORS, INKS, SHAPES } from './art.js';
+import { drawArt, strokeLines, COLORS } from './art.js';
+import { makeEditor, sketch, far } from './editor.js';
+import { dial, cleanCode } from './net.js';
 import { icon } from './icons.js';
 const $ = (s) => document.querySelector(s), load = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* privát mód */ } };
 const show = (id) => ['enter', 'edit', 'pad'].forEach((k) => ($(`#${k}`).hidden = k !== id));
 const LIGHT = ['#8fd3ff', '#ffd23f', '#f3f6ff', '#ffb3d1', '#ff8a3d', '#ff6fb0'];
-let ws, code = (new URLSearchParams(location.search).get('szoba') || '').toUpperCase(), color = 0, me = null, st = null, games = [], pad = null, stop = false, wantJoin = false;
+let ws, code = cleanCode(new URLSearchParams(location.search).get('szoba')), color = 0, me = null, st = null, games = [], pad = null, stop = false, wantJoin = false;
 let name = load('fl-name') || '', art = load('fl-art') || { s: 0, l: [] };
 const token = () => load(`fl-t-${code}`), send = (m) => ws?.readyState === 1 && ws.send(JSON.stringify(m));
 
+let tries = 0;
+const WHY = { lassú: 'Nem sikerült kapcsolódni. Legyetek egy wifin, és kapcsold ki a VPN-t!', jelzo: 'Nincs internet, vagy nem érhető el a közvetítő. Újrapróbálom…', böngésző: 'Ez a böngésző nem tud így csatlakozni. Próbáld Chrome-mal vagy Safarival!' };
+const net = (t) => { $('#net').hidden = !t; $('#net').textContent = t || ''; };
 function connect() {
-  ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
-  ws.onopen = () => { $('#net').hidden = true; if (wantJoin || token()) join(); else if (code) send({ m: 'peek', room: code }); };
-  ws.onmessage = (e) => on(JSON.parse(e.data)); ws.onclose = () => { if (stop) return; $('#net').hidden = false; $('#net').textContent = 'Megszakadt a kapcsolat, újrapróbálom…'; setTimeout(connect, 1200); };
+  if (code.length !== 4) return enter(); net('Kapcsolódás…'); const w = (ws = dial(code));
+  w.onopen = () => { tries = 0; net(''); if (wantJoin || token()) join(); else send({ m: 'peek' }); };
+  w.onmessage = (d) => { if (ws === w) on(JSON.parse(d)); };
+  w.onclose = (why) => { if (stop || ws !== w) return; tries++; if (why === 'nincs' && (!me || tries > 15)) { net(''); me = null; wantJoin = false; return enter(token() ? 'Ez a szoba most nincs nyitva. Fut a játék a nagy képernyőn?' : 'Nincs ilyen szoba. Nézd meg még egyszer a kódot!'); } net(WHY[why] || 'Megszakadt a kapcsolat, újrapróbálom…'); setTimeout(() => ws === w && connect(), 1500); };
 }
-const join = () => { wantJoin = true; send({ m: 'join', room: code, token: token(), name, art }); };
+const join = () => { wantJoin = true; send({ m: 'join', token: token(), name, art }); };
 function on(m) {
-  if (m.m === 'peek') { if (!m.ok) return enter('Nincs ilyen szoba. Nézd meg még egyszer a kódot!'); color = m.c; edit(); }
-  else if (m.m === 'noroom') { wantJoin = false; try { localStorage.removeItem(`fl-t-${code}`); } catch { /* privát mód */ } enter('Ez a szoba már bezárt. Kérj új kódot!'); }
+  if (m.m === 'peek') { color = m.c; edit(); }
   else if (m.m === 'you') { me = m.id; color = m.c; games = m.games; name = m.name; art = m.art; save(`fl-t-${code}`, m.token); history.replaceState(null, '', `?szoba=${code}`); head(); show('pad'); }
   else if (m.m === 'st') { st = m; status(); } else if (m.m === 'pad') setPad(m.pad); else if (m.m === 'buzz') navigator.vibrate?.(m.ms);
   else if (m.m === 'bye') { stop = true; $('#net').hidden = false; $('#net').textContent = m.why; }
 }
 function enter(err = '') { show('enter'); $('#enter .err').textContent = err; }
-$('#enter form').onsubmit = (e) => { e.preventDefault(); code = $('#code').value.trim().toUpperCase(); if (code.length !== 4) return enter('A kód négy betűből áll.'); if (token()) join(); else send({ m: 'peek', room: code }); };
+$('#enter form').onsubmit = (e) => { e.preventDefault(); code = cleanCode($('#code').value); if (code.length !== 4) return enter('A kód négy betűből áll.'); $('#enter .err').textContent = ''; tries = 0; connect(); };
 
 // --- karakterrajzoló ---
-let ink = 0, wide = 1; const WID = [[5, 'Vékony'], [9, 'Közepes'], [18, 'Vastag']], ac = $('#art').getContext('2d');
-const paint = () => { ac.setTransform(3, 0, 0, 3, 0, 0); ac.clearRect(0, 0, 200, 200); drawArt(ac, art, COLORS[color], undefined, false); $('#tip').hidden = art.l.length > 0; };
-function edit() { show('edit'); $('#name').value = name; $('#ready').textContent = me ? 'Kész' : 'Beszállok'; paint(); }
-INKS.forEach((c, i) => { const b = document.createElement('button'); b.style.setProperty('--c', c); b.setAttribute('aria-label', ['Tinta', 'Fehér', 'Piros', 'Sárga', 'Zöld', 'Kék', 'Rózsaszín', 'Barna'][i]); b.setAttribute('aria-pressed', i === 0); b.onclick = () => { ink = i; [...$('#inks').children].forEach((q, k) => q.setAttribute('aria-pressed', k === i)); }; $('#inks').append(b); });
-/** Ujjal rajzolás egy vásznon; a pontokat a megadott egységekben adja vissza. */
-function sketch(cv, { start, move, end, w, h }) {
-  let id = null; const pt = (e) => { const r = cv.getBoundingClientRect(), b = cv.clientLeft; return [((e.clientX - r.left - b) / cv.clientWidth) * w(), ((e.clientY - r.top - b) / cv.clientHeight) * h()].map((v) => Math.round(v * 10) / 10); };
-  cv.addEventListener('pointerdown', (e) => { if (id !== null) return; if (start(...pt(e)) === false) return; id = e.pointerId; cv.setPointerCapture(id); e.preventDefault(); });
-  cv.addEventListener('pointermove', (e) => { if (e.pointerId === id) for (const q of e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e]) move(...pt(q)); });
-  const up = (e) => { if (e.pointerId === id) { id = null; end(); } }; cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
-}
-const far = (l, x, y, d) => Math.hypot(l.at(-2) - x, l.at(-1) - y) >= d;
-sketch($('#art'), { w: () => 200, h: () => 200, start: (x, y) => { art.l.push([ink, WID[wide][0], x, y]); paint(); }, move: (x, y) => { const l = art.l.at(-1); if (far(l, x, y, 2.5)) { l.push(x, y); paint(); } }, end: () => save('fl-art', art) });
-$('#size').textContent = WID[wide][1]; $('#size').onclick = () => { wide = (wide + 1) % 3; $('#size').textContent = WID[wide][1]; };
-$('#shape').onclick = () => { art.s = (art.s + 1) % SHAPES; paint(); }; $('#undo').onclick = () => { art.l.pop(); paint(); }; $('#rnd').onclick = () => { art = randomArt(); paint(); };
-$('#ready').onclick = () => { name = $('#name').value.trim(); if (!name) { $('#name').focus(); $('#name').placeholder = 'Írd be a neved!'; return; } if (!art.l.length) art = { ...randomArt(), s: art.s }; save('fl-name', name); save('fl-art', art); if (me) { send({ m: 'look', name, art }); head(); show('pad'); } else join(); };
+const ed = makeEditor((n, a) => { name = n; art = a; save('fl-name', name); save('fl-art', art); if (me) { send({ m: 'look', name, art }); head(); show('pad'); } else join(); });
+function edit() { show('edit'); ed.open(name, art, COLORS[color], me ? 'Kész' : 'Beszállok'); }
 function head() { $('#nm').textContent = name; $('#pad').style.setProperty('--c', COLORS[color]); const c = $('#me').getContext('2d'); c.setTransform(0.6, 0, 0, 0.6, 0, 0); c.clearRect(0, 0, 200, 200); drawArt(c, art, COLORS[color]); }
 $('#redraw').onclick = () => { release(); edit(); };
 
@@ -100,4 +91,5 @@ sketch(dc, { w: () => dim[0], h: () => dim[1],
 $('#du').onclick = () => { if (pad.kind === 'strip') return send({ m: 'undo' }); if (!pad.on) return; lines.pop(); send({ m: 'draw', l: lines }); redraw(); };
 $('#dx').onclick = () => { if (pad.kind === 'strip') return send({ m: 'clear' }); if (!pad.on) return; lines = []; send({ m: 'draw', l: [] }); redraw(); };
 document.addEventListener('contextmenu', (e) => e.preventDefault()); document.addEventListener('gesturestart', (e) => e.preventDefault());
-if (!code) enter(); connect();
+if (code) connect(); else enter();
+const awake = () => { if (document.visibilityState === 'visible') navigator.wakeLock?.request('screen').catch(() => {}); }; addEventListener('pointerdown', awake, { once: true }); document.addEventListener('visibilitychange', awake);

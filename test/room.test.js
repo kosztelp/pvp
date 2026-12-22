@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Room, cleanName } from '../server/room.js';
+import { Room, cleanName } from '../docs/engine/room.js';
 const sock = () => ({ readyState: 1, got: [], send(s) { this.got.push(JSON.parse(s)); }, close() {}, last(m) { return this.got.findLast((x) => x.m === m); } });
 const run = (r, until, max = 60 * 60 * 15) => { let i = 0; while (!until() && i++ < max) r.tick(1 / 60); assert.ok(until(), 'nem jutott el idáig'); };
 

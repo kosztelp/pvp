@@ -1,19 +1,21 @@
 {
   "name": "firkaliga",
-  "version": "1.0.0",
-  "description": "Partijáték: a telefon a kontroller, a karaktered a saját rajzod.",
+  "version": "2.0.0",
+  "description": "Partijáték: a karaktered a saját rajzod, a telefon a kontroller. GitHub Pages-en fut, szerver nélkül.",
   "type": "module",
   "private": true,
   "engines": {
     "node": ">=20"
   },
   "scripts": {
-    "start": "node server/index.js",
-    "test": "node --test"
+    "start": "node tools/serve.mjs",
+    "test": "node --test",
+    "vendor": "node tools/vendor.mjs"
   },
-  "dependencies": {
+  "devDependencies": {
     "@fontsource-variable/shantell-sans": "^5.3.1",
-    "qrcode": "^1.5.4",
-    "ws": "^8.23.4"
+    "esbuild": "^0.28.2",
+    "peerjs": "^1.5.5",
+    "qrcode": "^1.5.4"
   }
 }

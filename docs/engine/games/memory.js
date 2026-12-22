@@ -1,5 +1,5 @@
 import { TAU, shuffle, rand, R } from '../lib.js';
-import { cleanStrokes } from '../../public/art.js';
+import { cleanStrokes } from '../../art.js';
 const circ = (cx, cy, r, ry = r, a0 = 0, a1 = TAU, n = 24) => { const o = []; for (let i = 0; i <= n; i++) { const a = a0 + ((a1 - a0) * i) / n; o.push(cx + Math.cos(a) * r, cy + Math.sin(a) * ry); } return o; };
 const star = () => { const o = []; for (let i = 0; i <= 10; i++) { const a = -Math.PI / 2 + (i / 10) * TAU, r = i % 2 ? 36 : 85; o.push(100 + Math.cos(a) * r, 105 + Math.sin(a) * r); } return o; };
 const spiral = () => { const o = []; for (let i = 0; i <= 60; i++) { const a = (i / 60) * TAU * 2.6, r = 8 + i * 1.3; o.push(100 + Math.cos(a) * r, 100 + Math.sin(a) * r); } return o; };

@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Match } from '../server/match.js';
-import { GAMES } from '../server/games/index.js';
-import { similarity } from '../server/games/memory.js';
-import { cleanArt, randomArt } from '../public/art.js';
+import { Match } from '../docs/engine/match.js';
+import { GAMES } from '../docs/engine/games/index.js';
+import { similarity } from '../docs/engine/games/memory.js';
+import { cleanArt, randomArt } from '../docs/art.js';
 
 const finite = (v, path = '') => {
   if (typeof v === 'number') assert.ok(Number.isFinite(v), `nem véges szám: ${path}`);

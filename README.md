@@ -1,22 +1,26 @@
 # Firkaliga
 
-Partijáték 1–8 embernek. A nagy képernyőn (tévé, laptop) megy a játék, a telefon a kontroller: QR-kóddal csatlakozol, **megrajzolod a saját karaktered**, és az kel életre minden játékban.
+Partijáték 1–8 embernek, közös képernyőn. **Megrajzolod a saját karaktered**, és az kel életre minden játékban. Böngészőben fut, GitHub Pages-en: nincs szerver, nincs telepítés, a telefonra sem kell app.
 
-## Indítás
+## Közzététel GitHub Pages-en
 
-Node.js 20 vagy újabb kell hozzá.
+1. A repóban: **Settings → Pages**.
+2. **Source:** Deploy from a branch.
+3. Válaszd ki az ágat és a **/docs** mappát, majd **Save**.
 
-```bash
-npm install
-```
+Pár perc múlva él a `https://kosztelp.github.io/pvp/` címen.
 
-```bash
-npm start
-```
+## Hogyan lehet beszállni?
 
-Nyisd meg a gépen a <http://localhost:3000> címet, és olvasd be a QR-kódot. A telefon és a gép legyen **ugyanazon a wifin**. Ha a telefon nem éri el az oldalt, a gép tűzfala tilthatja a 3000-es portot (vendégwifin a router is).
+| Ki | Irányítás | Beszállás |
+|---|---|---|
+| 1. billentyűs | WASD, **F** vagy szóköz = A gomb, **G** = B gomb | nyomd meg az F-et |
+| 2. billentyűs | nyilak, **pont** vagy Enter = A gomb, **vessző** = B gomb | nyomd meg a pontot |
+| Kontroller | bal kar vagy iránygombok, A és B/X gomb | nyomd meg az A-t |
+| Telefon | joystick és két gomb, vagy rajzlap | QR-kód vagy szobakód |
+| Érintőképernyő | joystick a pálya fölött | Beszállok gomb |
 
-Az első csatlakozó a játékvezető: ő választ játékot a telefonján. A nagy képernyőn kattintva is lehet választani. Kevesen vagytok? Adj hozzá botokat.
+Ezek szabadon keverhetők. A rajzos játékokban gépen egérrel, vagy a kurzort mozgatva és az A gombot nyomva tartva lehet rajzolni. Kevesen vagytok? Adj hozzá botokat.
 
 ## Játékmódok
 
@@ -41,20 +45,31 @@ Az első csatlakozó a játékvezető: ő választ játékot a telefonján. A na
 
 A **kupa** öt véletlen futam összesített pontokkal és eredményhirdetéssel.
 
-## Irányítás
+## Hogyan működik a telefonos kapcsolat?
 
-Telefonon joystick és két gomb, a rajzos játékokban rajzlap. Telefon nélkül a `/play` oldal gépről is használható: WASD vagy nyilak, szóköz = A gomb, X vagy Shift = B gomb.
+A játék a nagy képernyő böngészőjében fut, a telefonok WebRTC-vel közvetlenül hozzá kapcsolódnak. Az első egymásra találáshoz a [PeerJS](https://peerjs.com) ingyenes nyilvános közvetítője kell, ezért:
 
-## Játék távolról
+- telefonos csatlakozáshoz **internet kell**, billentyűzettel és kontrollerrel a betöltött oldal nélküle is megy,
+- ha a közvetítő nem elérhető, a telefonok nem tudnak belépni (a `docs/config.js`-ben saját PeerServer is megadható),
+- ugyanazon a wifin a legbiztosabb; szigorú céges hálózat vagy VPN megakadályozhatja,
+- a szoba addig él, amíg a nagy képernyőn nyitva és **előtérben** van a játék lapja.
 
-A játék a szerveren fut, ezért több képernyő is mutathatja ugyanazt a szobát: a „Másik szoba” gombbal írd be a kódot. Ha nem egy wifin vagytok, a szervert olyan tárhelyre kell tenni, amely Node.js-t és WebSocketet is futtat. A szobák a memóriában élnek, ezért **egyetlen példányban** fusson.
-
-Beállítható környezeti változók: `PORT` (alapból 3000) és `PUBLIC_URL` (a QR-kódba kerülő cím, ha a szerver rosszul találná ki).
+Távolról is megy: a „Másik szoba” gombbal egy második képernyő is ugyanazt a játékot mutatja.
 
 ## Fejlesztés
 
-`npm test` minden játékmódot végigjátszat botokkal, és ellenőrzi a szobák működését.
+```bash
+npm install
+```
 
-Új játékmód: egy fájl a `server/games/` mappába (szabályok, bot), felvétel a `server/games/index.js`-be, rajzolás a `public/render.js` `RENDER` objektumába, ikon a `public/icons.js`-be.
+```bash
+npm start
+```
 
-Betűtípus: Shantell Sans (SIL Open Font License).
+A játék a <http://localhost:3000> címen nyílik meg. A `localhost` címet a telefon nem éri el, a telefonos részt a közzétett oldalon próbáld ki.
+
+- `npm test`: minden játékmódot végigjátszat botokkal, és ellenőrzi a szobákat.
+- `npm run vendor`: újraépíti a `docs/vendor` külső csomagjait. Közzétételhez nem kell futtatni.
+- Új játékmód: egy fájl a `docs/engine/games/` mappába, felvétel az ottani `index.js`-be, rajzolás a `docs/render.js`-be, ikon a `docs/icons.js`-be.
+
+A felhasznált csomagok licencei: `docs/vendor/LICENSES.txt`.

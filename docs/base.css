@@ -1,5 +1,5 @@
-@font-face { font-family: Shantell; src: url(/fonts/shantell-sans-latin-ext-full-normal.woff2) format('woff2'); font-weight: 300 800; font-display: swap; unicode-range: U+0100-02BA, U+1E00-1E9F, U+2020, U+20A0-20C0; }
-@font-face { font-family: Shantell; src: url(/fonts/shantell-sans-latin-full-normal.woff2) format('woff2'); font-weight: 300 800; font-display: swap; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+2000-206F, U+20AC, U+2122, U+2212; }
+@font-face { font-family: Shantell; src: url(./fonts/shantell-sans-latin-ext-full-normal.woff2) format('woff2'); font-weight: 300 800; font-display: swap; unicode-range: U+0100-02BA, U+1E00-1E9F, U+2020, U+20A0-20C0; }
+@font-face { font-family: Shantell; src: url(./fonts/shantell-sans-latin-full-normal.woff2) format('woff2'); font-weight: 300 800; font-display: swap; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+2000-206F, U+20AC, U+2122, U+2212; }
 :root { --ink: #1d1b4c; --paper: #eaf1ff; --grid: #c6d7f8; --red: #ff4040; --mark: #ffe14d; }
 * { box-sizing: border-box; margin: 0; }
 [hidden] { display: none !important; }

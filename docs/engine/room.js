@@ -1,9 +1,9 @@
-import { randomBytes } from 'node:crypto';
 import { Match } from './match.js';
 import { GAMES, byId, catalog } from './games/index.js';
-import { cleanArt, randomArt } from '../public/art.js';
+import { cleanArt, randomArt } from '../art.js';
 import { shuffle } from './lib.js';
 
+const NONAME = 'Névtelen';
 export const MAX_PLAYERS = 8, CUP_ROUNDS = 5;
 const DT = 1 / 60, INTRO = 6, RESULT = 14, GONE_MS = 45_000;
 const CUP_POINTS = [5, 3, 2, 1];
@@ -31,14 +31,14 @@ export class Room {
     if (p) { if (p.ws && p.ws !== ws) { send(p.ws, { m: 'bye', why: 'Ezt a játékost egy másik ablakban nyitottad meg.' }); p.ws.player = null; p.ws.close(); } p.ws = ws; }
     else {
       if (this.players.length >= MAX_PLAYERS) { const b = this.players.findLast((q) => q.bot); if (!b || this.phase !== 'lobby') return send(ws, { m: 'bye', why: 'Tele van a szoba (8 játékos fér bele).' }); this.drop(b); }
-      p = this.make({ bot: false, name: cleanName(name), art: cleanArt(art) || randomArt() }); p.ws = ws; p.token = randomBytes(12).toString('hex');
+      p = this.make({ bot: false, name: cleanName(name), art: cleanArt(art) || randomArt() }); p.ws = ws; p.token = [...crypto.getRandomValues(new Uint8Array(12))].map((b) => b.toString(16).padStart(2, '0')).join('');
     }
     ws.player = p; p.lost = 0;
     send(ws, { m: 'you', id: p.id, c: p.c, token: p.token, name: p.name, art: p.art, code: this.code, games: catalog }); this.sync(); this.sendPad(p); return p;
   }
   make({ bot, name, art }) {
     let c = 0; while (this.players.some((q) => q.c === c)) c++;
-    const p = { id: this.seq++, bot, name, art, c, pts: 0, cup: 0 }; this.players.push(p); this.toScreens({ m: 'art', id: p.id, art: p.art });
+    const p = { id: this.seq++, bot, name: name === NONAME ? `${c + 1}. játékos` : name, art, c, pts: 0, cup: 0 }; this.players.push(p); this.toScreens({ m: 'art', id: p.id, art: p.art });
     if (this.phase === 'lobby') { const m = new Match(byId.lobby, [p]).P[0]; m.i = this.match.P.length; this.match.game.place(m); this.match.P.push(m); this.matchIds.push(p.id); }
     return p;
   }
@@ -123,4 +123,4 @@ export class Room {
     }
   }
 }
-export const cleanName = (s) => (typeof s === 'string' ? s.replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, 12) : '') || 'Névtelen';
+export const cleanName = (s) => (typeof s === 'string' ? s.replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, 12) : '') || NONAME;

@@ -1,4 +1,6 @@
 body { overflow: hidden; background-image: linear-gradient(var(--grid) 2px, transparent 2px), linear-gradient(90deg, var(--grid) 2px, transparent 2px); background-size: var(--cell, 40px) var(--cell, 40px); background-position: var(--ox, 0) var(--oy, 0); }
+html { overflow: hidden; }
+#view { position: fixed; inset: 0; overflow: hidden; }
 #stage { position: absolute; left: 0; top: 0; width: 1600px; height: 980px; transform-origin: 0 0; overflow: hidden; }
 #stage > * { position: absolute; }
 #cv { left: 0; top: 80px; width: 1600px; height: 900px; }
@@ -25,7 +27,7 @@ body { overflow: hidden; background-image: linear-gradient(var(--grid) 2px, tran
 #tools { left: 1172px; top: 704px; width: 380px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 #tools button, #snd, dialog button { background: #fff; border: 4px solid var(--ink); border-radius: 10px 4px 12px 5px; padding: 8px 12px; font-size: 20px; font-weight: 700; }
 #tools button:hover, #snd:hover, dialog button:hover { background: var(--mark); }
-#hint { left: 60px; top: 676px; font-size: 25px; background: var(--mark); padding: 4px 14px; }
+#hint { left: 60px; top: 742px; font-size: 25px; background: var(--mark); padding: 4px 14px; }
 #hint:empty { display: none; }
 #snd { right: 48px; bottom: 34px; width: 185px; }
 body[data-phase=play] #snd, body[data-phase=intro] #snd, body[data-phase=result] #snd, body[data-phase=podium] #snd { display: none; }
@@ -47,10 +49,28 @@ body[data-phase=play] #snd, body[data-phase=intro] #snd, body[data-phase=result]
 #result li { display: grid; grid-template-columns: 54px 78px 1fr auto 130px; align-items: center; gap: 12px; height: var(--h, 72px); font-size: 28px; border-bottom: 3px solid var(--grid); }
 #result li canvas { width: calc(var(--h, 72px) + 4px); height: calc(var(--h, 72px) + 4px); } #result li .pl { font-weight: 800; font-size: 34px; } #result li .pt { text-align: right; font-weight: 800; font-size: 30px; }
 #result li:first-child { --h: 116px; grid-template-columns: 54px 118px 1fr auto 130px; font-size: 40px; background: var(--c); border: 0; padding: 0 14px 0 10px; margin: 0 -14px 4px -10px; } #result.coop li:first-child { --h: 72px; grid-template-columns: 54px 78px 1fr auto 130px; font-size: 28px; background: none; border-bottom: 3px solid var(--grid); }
-#result .foot { font-size: 21px; }
+#result .foot { display: flex; justify-content: space-between; align-items: center; font-size: 21px; } #result .foot button { background: var(--mark); border: 4px solid var(--ink); border-radius: 10px 4px 12px 5px; padding: 6px 26px; font-size: 24px; font-weight: 800; }
 #net { left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--red); color: #fff; padding: 10px 22px; font-size: 24px; }
 dialog { margin: auto; border: 6px solid var(--ink); padding: 30px; max-width: 460px; color: var(--ink); } dialog::backdrop { background: #1d1b4c99; }
-dialog input { width: 100%; font-size: 48px; font-weight: 800; letter-spacing: .2em; text-transform: uppercase; text-align: center; border: 4px solid var(--ink); margin: 16px 0; } dialog form div { display: flex; gap: 10px; }
+dialog input { width: 100%; font-size: 48px; font-weight: 800; letter-spacing: .2em; text-transform: uppercase; text-align: center; border: 4px solid var(--ink); margin: 16px 0; } dialog#edit > * + * { margin-top: 10px; } dialog form div { display: flex; gap: 10px; }
 #phone { position: fixed; inset: 0; z-index: 5; background: var(--mark); padding: 12vh 28px; font-size: 20px; } #phone h2 { font-size: 40px; line-height: 1; margin-bottom: 16px; }
 #phone a, #phone button { display: block; width: 100%; margin-top: 18px; padding: 16px; text-align: center; border: 4px solid var(--ink); background: #fff; color: var(--ink); font-weight: 800; text-decoration: none; } #phone a { background: var(--ink); color: #fff; }
 @media (prefers-reduced-motion: reduce) { .tile:hover { transform: none; } }
+#local { left: 56px; top: 672px; width: 1070px; display: flex; align-items: center; gap: 10px; font-size: 21px; }
+#local button { text-align: left; font-weight: 800; line-height: 1.05; } #local small { display: block; font-size: 16px; font-weight: 600; }
+#local .join, #local .in { background: #fff; border: 4px solid var(--ink); border-radius: 10px 4px 12px 5px; height: 58px; white-space: nowrap; }
+#local .join { padding: 0 14px; } #local .join:hover { background: var(--mark); } #local .join b { display: block; }
+#local .in { background: var(--c); display: flex; } #local .in button { padding: 0 12px; } #local .x { font-size: 32px; border-left: 4px solid var(--ink); } #local .gp { font-size: 17px; width: 170px; }
+#join.wait #qr, #join.wait #code { opacity: .25; }
+#quit { left: 50%; transform: translateX(-50%); bottom: 8px; background: #ffffffc0; border: 3px solid var(--ink); border-radius: 8px; padding: 3px 12px; font-size: 18px; font-weight: 700; } #quit:hover { background: #fff; }
+dialog#edit { max-width: 440px; width: 92vw; padding: 20px; max-height: 96dvh; overflow: auto; } dialog#edit:not([open]) { display: none; }
+dialog#edit #name { letter-spacing: 0; text-align: left; text-transform: none; font-size: 28px; border: 0; border-bottom: 5px solid var(--ink); margin: 0; }
+dialog#edit #inks { display: grid; } dialog#edit #inks button { background: var(--c); padding: 0; border-radius: 50%; } dialog#edit .row button { padding: 6px 2px; font-size: 15px; } dialog#edit .go { background: var(--ink); font-size: 24px; }
+#touch { position: fixed; inset: 0; pointer-events: none; z-index: 4; user-select: none; -webkit-user-select: none; }
+#tz { position: absolute; inset: 22% 50% 0 0; pointer-events: auto; touch-action: none; }
+#tbase { position: fixed; left: 90px; top: calc(100dvh - 90px); width: 116px; height: 116px; margin: -58px; border: 5px solid var(--ink); border-radius: 50%; background: #ffffff66; pointer-events: none; }
+#tknob { position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px; border-radius: 50%; background: #1d1b4ccc; }
+#ta, #tb { position: absolute; bottom: 44px; right: 22px; width: 88px; height: 88px; border-radius: 50%; border: 5px solid var(--ink); background: #ffe14dd0; font-size: 14px; font-weight: 800; pointer-events: auto; touch-action: none; }
+#tb { right: 124px; bottom: 28px; background: #ffffffd0; } #ta.on, #tb.on { background: var(--red); } #tb:empty { display: none; }
+#cv { touch-action: none; }
+@media (max-height: 520px) { dialog#edit { max-width: 660px; } dialog#edit[open] { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; align-content: start; } dialog#edit > * + * { margin-top: 0; } dialog#edit .easel { grid-row: 1 / 6; grid-column: 1; width: min(calc(96dvh - 60px), 40vw); } dialog#edit #inks { grid-template-columns: repeat(4, 1fr); } dialog#edit .row { flex-wrap: wrap; } dialog#edit .row button { flex: 1 0 40%; min-height: 36px; } dialog#edit #inks button { height: 34px; width: 34px; justify-self: center; } }
