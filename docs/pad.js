@@ -33,11 +33,13 @@ function head() { $('#nm').textContent = name; $('#pad').style.setProperty('--c'
 $('#redraw').onclick = () => { release(); edit(); };
 
 // --- állapot, menü ---
-let armed = 0;
 function status() {
-  const cap = st.cap === me, lob = st.phase === 'lobby', m = $('#menu'); m.hidden = !cap || st.phase === 'podium' || st.phase === 'result'; m.textContent = lob ? 'Játékok' : 'Kilépés'; armed = 0; labels(); $('#redraw').hidden = !lob; $('#next').hidden = !(cap && (st.phase === 'result' || st.phase === 'podium')); if (!lob) $('#pick').close(); if (!lob && !$('#edit').hidden && me) { $('#ready').click(); show('pad'); } waitText();
+  const cap = st.cap === me, lob = st.phase === 'lobby', m = $('#menu'); m.hidden = !cap || st.phase === 'podium' || st.phase === 'result'; m.textContent = lob ? 'Játékok' : 'Szünet'; labels(); pause(cap); $('#redraw').hidden = !lob; $('#next').hidden = !(cap && (st.phase === 'result' || st.phase === 'podium')); if (!lob) $('#pick').close(); if (!lob && !$('#edit').hidden && me) { $('#ready').click(); show('pad'); } waitText();
 }
-$('#menu').onclick = () => { if (st.phase === 'lobby') { release(); menu(); $('#pick').showModal(); } else if (armed) send({ m: 'cmd', c: 'quit' }); else { armed = 1; $('#menu').textContent = 'Biztos?'; setTimeout(() => { if (armed) { armed = 0; status(); } }, 2500); } };
+$('#menu').onclick = () => { if (st.phase === 'lobby') { release(); menu(); $('#pick').showModal(); } else { release(); send({ m: 'cmd', c: 'pause' }); } };
+/** Szünetben mindenki látja, hogy áll a játék; folytatni a választó játékos tud. */
+function pause(cap) { const d = $('#pause'); if (!st.paused || !me) { if (d.open) { d.close(); document.activeElement?.blur(); } return; } $('#pb').hidden = !cap; $('#pb [data-c=restart]').hidden = st.phase !== 'intro' && st.phase !== 'play'; $('#pause p').textContent = cap ? 'A játék mindenkinél áll.' : `${st.players.find((p) => p.id === st.cap)?.name ?? 'A nagy képernyő'} tudja folytatni.`; if (!d.open) { release(); d.showModal(); } }
+$('#pause').addEventListener('cancel', (e) => { e.preventDefault(); if (st.cap === me) send({ m: 'cmd', c: 'resume' }); }); document.querySelectorAll('#pb button').forEach((b) => (b.onclick = () => send({ m: 'cmd', c: b.dataset.c })));
 $('#shut').onclick = () => $('#pick').close(); $('#next').onclick = () => send({ m: 'cmd', c: 'next' });
 function menu() {
   const L = $('#list'); L.replaceChildren(); const sec = (t, items) => { const h = document.createElement('h3'), g = document.createElement('div'); h.textContent = t; g.className = 'g'; for (const [id, n, go, keep] of items) { const b = document.createElement('button'); b.textContent = n; b.toggleAttribute('aria-current', !!id && id === st.sel); b.onclick = () => { send({ m: 'cmd', ...go }); if (!keep) $('#pick').close(); }; g.append(b); } L.append(h, g); };
@@ -68,7 +70,7 @@ const lift = (e) => { if (e.pointerId !== sid) return; sid = null; inp.x = inp.y
 for (const k of ['a', 'b']) { const b = $(`#${k.toUpperCase()}`), set = (v) => { inp[k] = v; b.classList.toggle('on', !!v); push(); }; b.addEventListener('pointerdown', (e) => { b.setPointerCapture(e.pointerId); set(1); e.preventDefault(); }); for (const ev of ['pointerup', 'pointercancel']) b.addEventListener(ev, () => set(0)); }
 function release() { sid = null; Object.assign(inp, { x: 0, y: 0, a: 0, b: 0 }); keys.clear(); setKnob(); home(); $('#A').classList.remove('on'); $('#B').classList.remove('on'); push(); }
 // Számítógépről is játszható: WASD vagy nyilak, szóköz = A, X vagy Shift = B.
-const keys = new Set(), typing = () => $('#stick').hidden || $('#pad').hidden || $('#pick').open;
+const keys = new Set(), typing = () => $('#stick').hidden || $('#pad').hidden || $('#pick').open || $('#pause').open;
 function kb(e, d) { if (typing()) return; const c = e.code; if (!/^(Key[WASDX]|Arrow|Space|Shift)/.test(c)) return; e.preventDefault(); if (e.repeat) return; d ? keys.add(c) : keys.delete(c); const h = (...a) => (a.some((q) => keys.has(q)) ? 1 : 0); let x = h('KeyD', 'ArrowRight') - h('KeyA', 'ArrowLeft'), y = h('KeyS', 'ArrowDown') - h('KeyW', 'ArrowUp'); const l = Math.hypot(x, y) || 1; inp.x = x / l; inp.y = y / l; inp.a = h('Space'); inp.b = h('KeyX', 'ShiftLeft', 'ShiftRight'); $('#A').classList.toggle('on', !!inp.a); $('#B').classList.toggle('on', !!inp.b); setKnob(); push(); }
 addEventListener('keydown', (e) => kb(e, 1)); addEventListener('keyup', (e) => kb(e, 0)); addEventListener('blur', () => release());
 

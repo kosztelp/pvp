@@ -1,8 +1,10 @@
 // Minden hang helyben, szintetizálva szól: nincs letöltendő hangfájl.
-let ac = null, out, noise, timer = null, step = 0, nextAt = 0, mood = 'lobby';
+let ac = null, master, vol = 1, out, noise, timer = null, step = 0, nextAt = 0, mood = 'lobby';
 export const soundOn = () => !!ac && ac.state === 'running';
+/** Hangerő 0 és 1 között; a fül szerint egyenletes. */
+export function setVolume(v) { vol = v * v; master?.gain.setTargetAtTime(0.55 * vol, ac.currentTime, 0.02); }
 export async function toggleSound() {
-  if (!ac) { ac = new AudioContext(); out = ac.createDynamicsCompressor(); const g = ac.createGain(); g.gain.value = 0.55; out.connect(g).connect(ac.destination); noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+  if (!ac) { ac = new AudioContext(); out = ac.createDynamicsCompressor(); const g = (master = ac.createGain()); g.gain.value = 0.55 * vol; out.connect(g).connect(ac.destination); noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
   if (ac.state === 'running' && timer) { clearInterval(timer); timer = null; await ac.suspend(); return false; }
   await ac.resume(); nextAt = ac.currentTime + 0.1; timer = setInterval(music, 60); return true;
 }

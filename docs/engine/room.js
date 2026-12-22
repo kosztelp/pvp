@@ -16,7 +16,7 @@ export const MENU = ['cup', ...GAMES.map((g) => g.id), 'random'];
 export class Room {
   constructor(code) {
     this.code = code; this.players = []; this.screens = new Set(); this.phase = 'lobby'; this.left = 0; this.acc = 0; this.n = 0;
-    this.cup = null; this.result = null; this.lastUsed = Date.now(); this.seq = 1; this.sel = 'sumo'; this.twists = true; this.twist = null; this.mkLobby();
+    this.cup = null; this.result = null; this.lastUsed = Date.now(); this.seq = 1; this.sel = 'sumo'; this.twists = true; this.twist = null; this.paused = false; this.mkLobby();
   }
   get cap() { return this.players.find((p) => !p.bot && p.ws)?.id ?? null; }
   hooks() { const f = (k) => (id, v) => { const p = this.players.find((q) => q.id === id); if (p?.ws) send(p.ws, k(v)); }; return { boss: (id) => id === this.cap, nav: (d) => { this.sel = MENU[(MENU.indexOf(this.sel) + d + MENU.length) % MENU.length]; this.sync(); }, launch: () => this.launch(), buzz: f((ms) => ({ m: 'buzz', ms })), pad: f((pad) => ({ m: 'pad', pad })) }; }
@@ -58,11 +58,11 @@ export class Room {
   // --- üzenetek ---
   onPlayer(ws, m) {
     const p = ws.player; if (!p) return;
-    if (m.m === 'in') return this.phase === 'intro' ? undefined : this.match.input(p.id, m);
+    if (m.m === 'in') { if (this.phase !== 'intro') this.match.input(p.id, m); if (this.paused) for (const q of this.match.P) q.hit.a = q.hit.b = 0; return; } // szünetben a gombnyomás nem gyűlik, de az elengedés számít
     if (m.m === 'look') { p.name = cleanName(m.name); const a = cleanArt(m.art); if (a) { p.art = a; this.toScreens({ m: 'art', id: p.id, art: a }); } return this.sync(); }
     if (m.m === 'leave') { p.ws = null; ws.player = null; if (this.phase === 'lobby') this.drop(p); else p.lost = 1; return this.sync(); }
     if (m.m === 'cmd') { if (p.id === this.cap) this.cmd(m); return; }
-    if (this.phase === 'play') this.match.message(p.id, m);
+    if (this.phase === 'play' && !this.paused) this.match.message(p.id, m);
   }
   launch() { const s = this.sel; this.cmd(s === 'cup' || s === 'random' ? { c: s } : { c: 'start', id: s }); }
   cmd(m) {
@@ -75,6 +75,8 @@ export class Room {
       else if (m.c === 'bot+') { this.addBot(); this.sync(); }
       else if (m.c === 'bot-') { const b = this.players.findLast((p) => p.bot); if (b) { this.drop(b); this.sync(); } }
     } else if (m.c === 'quit') this.toLobby();
+    else if (m.c === 'pause' || m.c === 'resume') { const v = m.c === 'pause'; if (v !== this.paused) { this.paused = v; this.sync(); } }
+    else if (m.c === 'restart') { if (this.phase === 'intro' || this.phase === 'play') this.start(this.match.def); }
     else if (m.c === 'next' && this.phase === 'result') this.next();
     else if (m.c === 'next' && this.phase === 'podium') this.toLobby();
   }
@@ -84,7 +86,7 @@ export class Room {
     this.sweep(true); if (!this.players.length) return this.sync();
     if (def.cat === 'vs' && this.players.length < 2) this.addBot();
     if (def.even && this.players.length % 2) this.addBot();
-    this.phase = 'intro'; this.left = INTRO; this.result = null; const list = def.teams ? shuffle(this.players) : this.players;
+    this.phase = 'intro'; this.paused = false; this.left = INTRO; this.result = null; const list = def.teams ? shuffle(this.players) : this.players;
     const can = this.twists && def.cat === 'vs' && def.pad.kind === 'stick'; this.twist = can && Math.random() < (this.cup ? 0.6 : 0.35) ? shuffle(Object.keys(TWISTS))[0] : null;
     this.match = new Match(def, list, this.hooks(), this.twist); this.matchIds = list.map((p) => p.id); this.sync(); this.toScreens(this.scene()); this.players.forEach((p) => this.sendPad(p));
   }
@@ -96,9 +98,9 @@ export class Room {
   next() {
     if (!this.cup) return this.toLobby();
     if (++this.cup.n < this.cup.list.length) return this.start(this.cup.list[this.cup.n]);
-    this.phase = 'podium'; this.left = 25; this.sync(); this.players.forEach((p) => this.sendPad(p));
+    this.phase = 'podium'; this.paused = false; this.left = 25; this.sync(); this.players.forEach((p) => this.sendPad(p));
   }
-  toLobby() { this.phase = 'lobby'; this.cup = null; this.result = null; this.twist = null; this.sweep(); this.mkLobby(); this.sync(); this.toScreens(this.scene()); this.players.forEach((p) => this.sendPad(p)); }
+  toLobby() { this.phase = 'lobby'; this.paused = false; this.cup = null; this.result = null; this.twist = null; this.sweep(); this.mkLobby(); this.sync(); this.toScreens(this.scene()); this.players.forEach((p) => this.sendPad(p)); }
   /** Rég lecsatlakozottak eltávolítása (menet közben nem nyúlunk a névsorhoz). */
   sweep(now) { const t = Date.now(); for (const p of this.players.filter((q) => !q.bot && !q.ws && q.lost && (now || t - q.lost > GONE_MS))) this.drop(p); }
 
@@ -110,7 +112,7 @@ export class Room {
     send(p.ws, { m: 'pad', pad });
   }
   state() {
-    return { m: 'st', phase: this.phase, cap: this.cap, game: this.match.def.id, left: Math.ceil(this.left), sel: this.sel, twists: this.twists, twist: this.twist && [this.twist, ...TWISTS[this.twist]], ids: this.matchIds, result: this.result,
+    return { m: 'st', phase: this.phase, paused: this.paused, cap: this.cap, game: this.match.def.id, left: Math.ceil(this.left), sel: this.sel, twists: this.twists, twist: this.twist && [this.twist, ...TWISTS[this.twist]], ids: this.matchIds, result: this.result,
       cup: this.cup && { n: this.cup.n + 1, of: this.cup.list.length }, players: this.players.map((p) => ({ id: p.id, name: p.name, c: p.c, bot: p.bot, on: p.bot || !!p.ws, pts: p.pts, cup: p.cup })) };
   }
   scene() { return { m: 'scene', game: this.match.def.id, ids: this.matchIds, init: this.match.game.init?.() ?? {} }; }
@@ -119,6 +121,7 @@ export class Room {
 
   tick(dt) {
     if (!this.screens.size) return; // képernyő nélkül áll az idő
+    if (this.paused) { this.acc = 0; return; }
     this.acc = Math.min(this.acc + dt, 0.1);
     while (this.acc >= DT) {
       this.acc -= DT; this.n++;

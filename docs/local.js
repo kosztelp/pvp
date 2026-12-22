@@ -6,8 +6,8 @@ const KB = { kb1: { l: ['KeyA'], r: ['KeyD'], u: ['KeyW'], d: ['KeyS'], a: ['Key
 const load = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* privát mód */ } };
 export const DRAWS = ['memo', 'wheel', 'strip'];
 
-export function makeLocal({ open, phase, changed, busy, next }) {
-  const all = new Map(), down = new Set(), tapped = new Set(), padWas = new Map(), touch = { x: 0, y: 0, a: 0, b: 0 };
+export function makeLocal({ open, phase, changed, busy, next, onpad }) {
+  const all = new Map(), down = new Set(), tapped = new Set(), hush = new Set(), padWas = new Map(), touch = { x: 0, y: 0, a: 0, b: 0 };
   function join(key) {
     if (all.has(key)) return; const kept = load(`fl-${key}`), p = { key, id: null, c: 0, name: kept?.name || '', art: kept?.art || randomArt(), pad: null, token: null, sent: '', at: 0, was: 0, wasB: 0, live: null, lines: [], round: -1, cx: 0.5, cy: 0.5, mouse: false }; all.set(key, p); wire(p); changed();
   }
@@ -32,13 +32,14 @@ export function makeLocal({ open, phase, changed, busy, next }) {
   const any = (l) => (l.some((c) => down.has(c) || tapped.has(c)) ? 1 : 0); // a képkockánál rövidebb érintés is számít
   function read(p) {
     if (p.key === 'touch') return touch; if (KB[p.key]) { const k = KB[p.key]; if (busy()) return { x: 0, y: 0, a: 0, b: 0 }; const x = any(k.r) - any(k.l), y = any(k.d) - any(k.u), l = Math.hypot(x, y) || 1; return { x: x / l, y: y / l, a: any(k.a), b: any(k.b) }; }
-    const g = gpad(p.key); if (!g || busy()) return { x: 0, y: 0, a: 0, b: 0 }; const b = (i) => (g.buttons[i]?.pressed ? 1 : 0); let x = g.axes[0] || 0, y = g.axes[1] || 0; const l = Math.hypot(x, y); if (l < 0.22) x = y = 0; else if (l > 1) { x /= l; y /= l; }
+    const g = gpad(p.key); if (busy()) hush.add(p.key); if (!g || busy()) return { x: 0, y: 0, a: 0, b: 0 }; const b = (i) => (!hush.has(p.key) && g.buttons[i]?.pressed ? 1 : 0); if (hush.has(p.key) && ![0, 1, 2, 7].some((i) => g.buttons[i]?.pressed)) hush.delete(p.key); // a menüben lenyomott gomb ne lőjön
+    let x = g.axes[0] || 0, y = g.axes[1] || 0; const l = Math.hypot(x, y); if (l < 0.22) x = y = 0; else if (l > 1) { x /= l; y /= l; }
     if (b(12) || b(13) || b(14) || b(15)) { x = b(15) - b(14); y = b(13) - b(12); const q = Math.hypot(x, y) || 1; x /= q; y /= q; } return { x, y, a: b(0) | b(7), b: b(1) | b(2) };
   }
   let padCount = -1;
   function pads() {
     const gs = [...(navigator.getGamepads?.() || [])].filter((g) => g?.connected); if (gs.length !== padCount) { padCount = gs.length; changed(); }
-    for (const g of gs) { const k = `gp${g.index}`, a = g.buttons[0]?.pressed, st = g.buttons[9]?.pressed, w = padWas.get(k) || {}; if (a && !w.a && !all.has(k) && !busy()) join(k); if (st && !w.st) next(); padWas.set(k, { a, st }); }
+    for (const g of gs) { const k = `gp${g.index}`, a = g.buttons[0]?.pressed, st = g.buttons[9]?.pressed, w = padWas.get(k) || {}; if (a && !w.a && !all.has(k) && !busy()) join(k); const on = (i) => g.buttons[i]?.pressed, b = on(1), dy = on(13) || g.axes[1] > 0.6 ? 1 : on(12) || g.axes[1] < -0.6 ? -1 : 0, dx = on(15) || g.axes[0] > 0.6 ? 1 : on(14) || g.axes[0] < -0.6 ? -1 : 0; onpad({ a: a && !w.a, b: b && !w.b, st: st && !w.st, dy: dy !== w.dy ? dy : 0, dx: dx !== w.dx ? dx : 0 }); padWas.set(k, { a, b, st, dy, dx }); }
   }
 
   // --- rajzolás kurzorral vagy egérrel ---
@@ -76,5 +77,5 @@ export function makeLocal({ open, phase, changed, busy, next }) {
     const up = (e) => { const p = held.get(e.pointerId); if (!p) return; held.delete(e.pointerId); p.mouse = false; p.was = 0; if (p.pad && DRAWS.includes(p.pad.kind)) finish(p); else p.live = null; }; cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
   }
   const slots = () => [...(matchMedia('(pointer: coarse)').matches ? [] : Object.entries(KB)).map(([k, v]) => [k, v.key, v.how]), ...[...(navigator.getGamepads?.() || [])].filter((g) => g?.connected).map((g) => [`gp${g.index}`, 'A', `${g.index + 1}. kontroller`]), ...(matchMedia('(any-pointer: coarse)').matches ? [['touch', '+', 'érintőképernyő']] : [])];
-  return { all, join, leave, look, update, draw, pointer, slots, touch };
+  return { all, next, join, leave, look, update, draw, pointer, slots, touch };
 }

@@ -1,6 +1,6 @@
 import { RENDER, beginFrame, setArt, avatar, text, blackout, forget } from './render.js';
 import { COLORS, randomArt } from './art.js';
-import { sfx, setMood, toggleSound, soundOn } from './audio.js';
+import { sfx, setMood, toggleSound, soundOn, setVolume } from './audio.js';
 import { host, dial, pair, newCode, cleanCode, joinUrl, qrSvg } from './net.js';
 import { Room } from './engine/room.js';
 import { Match } from './engine/match.js';
@@ -45,7 +45,7 @@ async function boot() {
   setInterval(() => { const n = performance.now(), dt = (n - last) / 1000; last = n; try { room.tick(dt); } catch (e) { console.error(`Hiba a(z) ${room.match?.def?.id} játékban:`, e); room.toLobby(); } }, 8);
 }
 function watch() {
-  $('#other').textContent = 'Saját szoba'; $('#jt').textContent = SCAN; note(`Kapcsolódás a(z) ${want} szobához…`); const w = (ws = dial(want));
+  $('#other span').textContent = 'Saját szoba'; $('#jt').textContent = SCAN; note(`Kapcsolódás a(z) ${want} szobához…`); const w = (ws = dial(want));
   w.onopen = () => { note(''); w.send(JSON.stringify({ m: 'screen' })); }; w.onmessage = (d) => on(JSON.parse(d));
   w.onclose = (y) => { note(y === 'nincs' ? `Nincs nyitva a(z) ${want} szoba. Újrapróbálom…` : 'Megszakadt a kapcsolat, újrapróbálom…'); setTimeout(watch, 2500); };
 }
@@ -92,7 +92,7 @@ function tiles() { $('#modes').replaceChildren(...order().map((id) => { const b 
 function menu() {
   if (!games.length) return; const o = order(), n = o.length, at0 = o.indexOf(st.sel);
   [...$('#modes').children].forEach((b, i) => { let d = (((i - at0) % n) + n) % n; if (d > n / 2) d -= n; const a = Math.abs(d), y = Math.sign(d) * (a ? 98 + (a - 1) * 56 : 0); b.style.transform = `translateY(${y}px) scale(${a ? 0.4 : 1})`; b.style.opacity = a > 3 ? 0 : [1, 0.75, 0.5, 0.28][a]; b.style.visibility = a > 3 ? 'hidden' : ''; b.toggleAttribute('aria-current', !a); });
-  const g = item(st.sel); $('#kind').textContent = KIND[g.kind] ?? (st.sel === 'cup' ? 'Bajnokság' : 'Bármi jöhet'); $('#how').textContent = g.how; $('#tw').textContent = `Csavarok: ${st.twists ? 'be' : 'ki'}`; $('#tw').setAttribute('aria-pressed', st.twists); wantDemo();
+  const g = item(st.sel); $('#kind').textContent = KIND[g.kind] ?? (st.sel === 'cup' ? 'Bajnokság' : 'Bármi jöhet'); $('#how').textContent = g.how; $('#tw').setAttribute('aria-checked', st.twists); const bots = st.players.filter((p) => p.bot).length; $('#bn').textContent = bots; $('[data-c="bot-"]').disabled = !bots; $('[data-c="bot+"]').disabled = st.players.length >= 8; wantDemo();
 }
 let hintT; const hint = (s) => { clearTimeout(hintT); $('#hint').textContent = s; hintT = setTimeout(() => ($('#hint').textContent = ''), 4000); };
 let lastN = -1, introAt = 0;
@@ -104,7 +104,7 @@ function ui(old) {
     if (g.pad.kind === 'stick') { for (const [k, v] of [['A', g.pad.a], ['B', g.pad.b]]) if (v) { const s = el('span'); s.append(el('b', '', k), v); c.append(s); } } else c.append(el('span', '', 'Rajzolj telefonon ujjal, gépen egérrel, vagy a kurzorral az A gombot nyomva tartva.'));
     const t = b.querySelector('.twist'); t.hidden = !st.twist; if (st.twist) t.replaceChildren(el('b', '', `Csavar: ${st.twist[1]}`), el('span', '', st.twist[2])); introAt = performance.now() - (6 - st.left) * 1000; lastN = -1; if (old) sfx('drop');
   }
-  touchUi(); $('#quit').hidden = ph !== 'play' && ph !== 'intro'; if (ph !== 'lobby') { chips(); if (cur && gameId === st.game) hud(cur); } if (ph === 'result' && old !== 'result') { sfx('goal'); result(g); } if (ph === 'podium' && old !== 'podium') podium(); if (ph === 'play' && old === 'intro') { sfx('go'); kick = 0.05; }
+  touchUi(); syncMenu(); if (ph !== 'lobby') { chips(); if (cur && gameId === st.game) hud(cur); } if (ph === 'result' && old !== 'result') { sfx('goal'); result(g); } if (ph === 'podium' && old !== 'podium') podium(); if (ph === 'play' && old === 'intro') { sfx('go'); kick = 0.05; }
 }
 function chips() {
   const mk = (p, i) => { const c = el('div', `chip${p?.on ? '' : ' off'}`); c.style.setProperty('--c', COLORS[p?.c ?? 0]); c.dataset.i = i; const d = el('div'); d.append(el('b', '', '0'), el('small', '', p?.name ?? '–')); c.append(avatar(p?.id, p?.c ?? 0, 128), d); return c; };
@@ -152,7 +152,7 @@ function blend(dt) {
 }
 let last = performance.now();
 function loop(t) {
-  requestAnimationFrame(loop); const dt = Math.max(0, Math.min(0.05, (t - last) / 1000)); last = t; const z = cv.width / 1600; ctx.setTransform(z, 0, 0, z, 0, 0); ctx.fillStyle = '#07090d'; ctx.fillRect(0, 0, 1600, 900); if (st) local.update(); if (gameId === 'lobby') runDemo(dt); if (!cur || !R || !st) return; beginFrame(t);
+  requestAnimationFrame(loop); if (st?.paused) introAt += t - last; const dt = Math.max(0, Math.min(0.05, (t - last) / 1000)); last = t; const z = cv.width / 1600; ctx.setTransform(z, 0, 0, z, 0, 0); ctx.fillStyle = '#07090d'; ctx.fillRect(0, 0, 1600, 900); if (st) local.update(); if (gameId === 'lobby') runDemo(dt); if (!cur || !R || !st) return; beginFrame(t);
   if (shake > 0.5) { ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake); shake *= Math.exp(-dt * 9); } if (kick > 0.001) { const k = 1 + kick; ctx.translate(800, 450); ctx.scale(k, k); ctx.translate(-800, -450); kick *= Math.exp(-dt * 6); }
   ctx.save(); try { const s = blend(dt); R.draw(ctx, G, s); if (st.phase === 'play' && st.twist?.[0] === 'dark') blackout(ctx, s); if (st.phase === 'play') local.draw(ctx, area); } catch (e) { if (!shown++) console.error(e); } ctx.restore(); drawParts(dt); if (++ambN % 6 === 0 && root.clientWidth / root.clientHeight > 1.64) amb.drawImage(cv, 0, 0, 16, 9); // a pálya színe kitölti a széleket
   if (st.phase === 'intro') { const n = Math.max(1, Math.ceil(6 - (performance.now() - introAt) / 1000)); if (n !== lastN) { lastN = n; $('#intro .n').textContent = n; $('#intro').classList.toggle('out', n <= 1); if (n <= 3) sfx('count'); } }
@@ -161,24 +161,42 @@ function loop(t) {
 // --- gombok ---
 document.querySelectorAll('#tools [data-c]').forEach((b) => (b.onclick = () => cmd(b.dataset.c)));
 $('#start').onclick = launch; let wheelAt = 0; $('#lobby').addEventListener('wheel', (e) => { const n = performance.now(); if (Math.abs(e.deltaY) < 8 || n - wheelAt < 130) return; wheelAt = n; nav(Math.sign(e.deltaY)); }, { passive: true });
-const setSound = (on) => { $('#snd').textContent = on ? 'Hang ki' : 'Hang be'; $('#snd').setAttribute('aria-pressed', on); };
-$('#snd').onclick = async () => { const on = await toggleSound(); setSound(on); try { localStorage.setItem('fl-snd', on ? '1' : '0'); } catch { /* privát mód */ } };
-const wake = async (e) => { removeEventListener('keydown', wake); removeEventListener('pointerup', wake); let off = false; try { off = localStorage.getItem('fl-snd') === '0'; } catch { /* privát mód */ } if (!off && !e.target.closest?.('#snd') && !soundOn()) setSound(await toggleSound()); }; addEventListener('keydown', wake); addEventListener('pointerup', wake);
+const setSound = (on) => { const live = on && +$('#vol').value > 0; for (const u of [$('#snd use'), $('#pause label use')]) u.setAttribute('href', live ? '#i-on' : '#i-off'); const t = live ? 'Hang kikapcsolása' : 'Hang bekapcsolása'; $('#snd').title = `${t} (M)`; $('#snd').setAttribute('aria-label', t); };
+const store = (k, v) => { try { localStorage.setItem(k, v); } catch { /* privát mód */ } }, vol = $('#vol'); vol.value = (() => { try { return localStorage.getItem('fl-vol') ?? 80; } catch { return 80; } })(); setVolume(vol.value / 80); setSound(false);
+const setVol = (v) => { vol.value = v; vol.style.setProperty('--v', `${vol.value}%`); setVolume(vol.value / 80); }; setVol(vol.value);
+vol.oninput = async () => { setVol(vol.value); store('fl-vol', vol.value); if (!soundOn() && +vol.value) { await toggleSound(); store('fl-snd', '1'); } setSound(soundOn()); sfx('tick'); };
+$('#snd').onclick = async () => { if (soundOn() && !+vol.value) { setVol(80); store('fl-vol', 80); return setSound(true); } const on = await toggleSound(); setSound(on); try { localStorage.setItem('fl-snd', on ? '1' : '0'); } catch { /* privát mód */ } };
+const wake = async (e) => { removeEventListener('keydown', wake); removeEventListener('pointerup', wake); let off = false; try { off = localStorage.getItem('fl-snd') === '0'; } catch { /* privát mód */ } if (!off && !e.target.closest?.('#snd, #vol') && e.code !== 'KeyM' && !soundOn()) setSound(await toggleSound()); }; addEventListener('keydown', wake); addEventListener('pointerup', wake);
 const fsOn = () => document.fullscreenElement || document.webkitFullscreenElement, root = document.documentElement;
-async function setFull(on = !fsOn()) { try { if (on) await (root.requestFullscreen?.({ navigationUI: 'hide' }) ?? root.webkitRequestFullscreen?.()); else await (document.exitFullscreen?.() ?? document.webkitExitFullscreen?.()); if (on && phoneScreen) await screen.orientation?.lock?.('landscape'); } catch { /* a böngésző nem engedi */ } }
-$('#full').hidden = !(document.fullscreenEnabled || document.webkitFullscreenEnabled); $('#full').onclick = () => setFull();
-for (const v of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(v, () => { $('#full').textContent = fsOn() ? 'Kilépés a teljes képernyőből' : 'Teljes képernyő'; resize(); });
+let locked = false; // Chrome-ban teljes képernyőn is a miénk az Esc; hosszan nyomva kilép
+async function setFull(on = !fsOn()) { try { if (on) await (root.requestFullscreen?.({ navigationUI: 'hide' }) ?? root.webkitRequestFullscreen?.()); else await (document.exitFullscreen?.() ?? document.webkitExitFullscreen?.()); if (on) locked = !!(await navigator.keyboard?.lock?.(['Escape']).then(() => true, () => false)); if (on && phoneScreen) await screen.orientation?.lock?.('landscape'); } catch { /* a böngésző nem engedi */ } }
+$('#full').hidden = $('#pfull').hidden = !(document.fullscreenEnabled || document.webkitFullscreenEnabled); $('#full').onclick = $('#pfull').onclick = () => setFull();
+function fullUi() { const f = !!fsOn(), t = f ? 'Kilépés a teljes képernyőből' : 'Teljes képernyő'; for (const b of [$('#full'), $('#pfull')]) b.querySelector('use').setAttribute('href', f ? '#i-unfull' : '#i-full'); $('#pfull span').textContent = t; $('#full').title = `${t} (T)`; $('#full').setAttribute('aria-label', t); } fullUi();
+for (const v of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(v, () => { fullUi(); resize(); });
 let idleT; const awake = () => { document.body.classList.remove('idle'); clearTimeout(idleT); idleT = setTimeout(() => document.body.classList.toggle('idle', !!fsOn()), 2500); }; addEventListener('pointermove', awake); addEventListener('pointerdown', awake);
-$('#other').onclick = () => { if (guest) { location.href = location.pathname; return; } $('#rc').value = ''; $('#dlg').showModal(); };
+$('#other').onclick = () => { pm.close(); if (guest) { location.href = location.pathname; return; } $('#rc').value = ''; $('#dlg').showModal(); };
 $('#dlg').addEventListener('close', () => { const c = cleanCode($('#rc').value); if ($('#dlg').returnValue === 'ok' && c.length === 4) location.href = `?szoba=${c}`; });
-$('#quit').onclick = () => cmd('quit');
+// --- menü és szünet: a váróban csak beállítások, menet közben az egész játék megáll ---
+const pm = $('#pause'); let pmGame = false;
+function showMenu() {
+  const lob = st.phase === 'lobby', g = games.find((q) => q.id === st.game); pmGame = !lob; $('#ph').textContent = lob ? 'Menü' : 'Szünet'; $('#pg').textContent = lob || !g ? '' : `${g.name}${st.cup ? `, ${st.cup.n}/${st.cup.of}. futam` : ''}. ${g.how}`;
+  $('#pgo span').textContent = lob ? 'Vissza' : 'Folytatás'; $('#pre').hidden = st.phase !== 'intro' && st.phase !== 'play'; $('#other').hidden = !lob; $('#quit').hidden = lob; pm.showModal(); $('#pgo').focus();
+}
+const openMenu = () => { if (!st || document.querySelector('dialog[open]')) return; if (st.phase === 'lobby') showMenu(); else cmd('pause'); };
+function syncMenu() { const lob = st.phase === 'lobby', t = lob ? 'Menü' : 'Szünet'; $('#mnu use').setAttribute('href', lob ? '#i-menu' : '#i-pause'); $('#mnu').title = `${t} (Esc)`; $('#mnu').setAttribute('aria-label', t); if (st.paused) { if (!pm.open) showMenu(); } else if (pm.open && (!lob || pmGame)) pm.close(); }
+pm.addEventListener('close', () => { document.activeElement?.blur(); if (st.paused) cmd('resume'); }); $('#mnu').onclick = openMenu; $('#pgo').onclick = () => pm.close(); $('#pre').onclick = () => cmd('restart'); $('#quit').onclick = () => cmd('quit');
+const step = (d) => { const l = [...pm.querySelectorAll('button, input')].filter((b) => b.offsetParent), i = l.indexOf(document.activeElement); l[(i + d + l.length) % l.length].focus(); };
+const slide = (d) => { if (document.activeElement === vol) { vol.value = +vol.value + d * 10; vol.oninput(); } };
+pm.addEventListener('keydown', (e) => { const d = { ArrowUp: -1, KeyW: -1, ArrowDown: 1, KeyS: 1 }[e.code], x = { ArrowLeft: -1, KeyA: -1, ArrowRight: 1, KeyD: 1 }[e.code]; if (d) step(d); else if (x) slide(x); else return; e.preventDefault(); });
+/** Kontroller: Start a szünet, a menüben a kar léptet, A választ, B visszalép. */
+function onpad(p) { if (!pm.open) { if (p.st && !local.next()) openMenu(); return; } if (p.st || p.b) pm.close(); else if (p.a) document.activeElement?.click(); else if (p.dy) step(p.dy); else if (p.dx) slide(p.dx); }
 addEventListener('click', (e) => { if (e.detail) document.activeElement?.closest?.('#stage button')?.blur(); });
-addEventListener('keydown', (e) => { if (st?.phase === 'lobby' && !e.repeat && !document.querySelector('dialog[open]') && !/INPUT/.test(e.target.tagName)) { const d = { ArrowUp: ['kb2', -1], ArrowDown: ['kb2', 1], KeyW: ['kb1', -1], KeyS: ['kb1', 1] }[e.code]; if (d && !local.all.has(d[0])) nav(d[1]); } if (e.code === 'KeyT' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !/INPUT/.test(e.target.tagName)) setFull(); if (e.key === 'Escape' && !fsOn() && st?.phase !== 'lobby' && !document.querySelector('dialog[open]')) cmd('quit'); });
+addEventListener('keydown', (e) => { if (st?.phase === 'lobby' && !e.repeat && !document.querySelector('dialog[open]') && !/INPUT/.test(e.target.tagName)) { const d = { ArrowUp: ['kb2', -1], ArrowDown: ['kb2', 1], KeyW: ['kb1', -1], KeyS: ['kb1', 1] }[e.code]; if (d && !local.all.has(d[0])) nav(d[1]); } if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || (/INPUT/.test(e.target.tagName) && e.target !== vol)) return; if (e.code === 'KeyT') setFull(); else if (e.code === 'KeyM') $('#snd').click(); else if (e.code === 'KeyP' && pm.open) pm.close(); else if ((e.code === 'KeyP' || (e.key === 'Escape' && (!fsOn() || locked))) && !document.querySelector('dialog[open]')) { e.preventDefault(); openMenu(); } });
 
 // --- játékosok ezen az eszközön ---
 const area = (p) => { const i = ids.indexOf(p.id); return i < 0 || !cur ? null : R?.area?.(cur, i) ?? null; };
 const local = makeLocal({
-  open: openLink, phase: () => st?.phase, changed: (why) => { if (why) hint(why); slots(); touchUi(); }, busy: () => !!document.querySelector('dialog[open]') || !$('#phone').hidden || !st,
+  open: openLink, phase: () => st?.phase, changed: (why) => { if (why) hint(why); slots(); touchUi(); }, busy: () => !!document.querySelector('dialog[open]') || !$('#phone').hidden || !st, onpad,
   next: () => { if (st?.phase !== 'result' && st?.phase !== 'podium') return false; cmd('next'); return true; },
 });
 local.pointer(cv, (e) => { const r = cv.getBoundingClientRect(); return [((e.clientX - r.left) / r.width) * 1600, ((e.clientY - r.top) / r.height) * 900]; }, area);

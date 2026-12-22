@@ -47,9 +47,13 @@ Ezek szabadon keverhetők. A rajzos játékokban gépen egérrel, vagy a kurzort
 
 **Csavarok:** egyes menetekben meglepetésszabály jön: *Turbó* (gyorsabb tempó), *Áramszünet* (csak a játékosok fénye világít) vagy *Tükör* (fordított irányítás). A menüben kikapcsolható.
 
+## Menü és szünet
+
+Az **Esc** vagy a **P** billentyű, a kontroller **Start** gombja vagy a bal felső ikon nyitja. Menet közben az egész játék megáll. A telefonos kontrolleren a választó játékos „Szünet” gombja ugyanezt teszi. Az **M** billentyű a hangot kapcsolja.
+
 ## Teljes képernyő
 
-A **Teljes képernyő** gombbal vagy a **T** billentyűvel, menüben és menet közben is. A telefonos kontrolleren a fejlécben van a gombja. Ahol a böngésző nem támogatja (például iPhone-on), ott a gomb nem jelenik meg.
+A főmenüben az ikonnal, menet közben a szünet menüből, vagy bármikor a **T** billentyűvel. A telefonos kontrolleren a fejlécben van a gombja. Ahol a böngésző nem támogatja (például iPhone-on), ott a gomb nem jelenik meg.
 
 ## A menü
 
@@ -64,7 +68,7 @@ A játék a nagy képernyő böngészőjében fut, a telefonok WebRTC-vel közve
 - ugyanazon a wifin a legbiztosabb; szigorú céges hálózat vagy VPN megakadályozhatja,
 - a szoba addig él, amíg a nagy képernyőn nyitva és **előtérben** van a játék lapja.
 
-Távolról is megy: a „Másik szoba” gombbal egy második képernyő is ugyanazt a játékot mutatja.
+Távolról is megy: a menü „Másik szoba” pontjával egy második képernyő is ugyanazt a játékot mutatja.
 
 ## Fejlesztés
 
