@@ -1,4 +1,4 @@
-import { moveTop, keepIn, circleRect, bump, unit, rand, pick, nearest, dist, steer, TAU, R } from '../lib.js';
+import { moveTop, keepIn, circleRect, bump, unit, rand, pick, nearest, dist, steer, TAU, R, luck } from '../lib.js';
 const BOX = [{ x: 380, y: 230, w: 130, h: 130 }, { x: 1090, y: 230, w: 130, h: 130 }, { x: 380, y: 560, w: 130, h: 130 }, { x: 1090, y: 560, w: 130, h: 130 }, { x: 720, y: 400, w: 160, h: 110 }];
 export default {
   id: 'bomb', name: 'Detonátor', cat: 'vs', kind: 'harc', bg: '#26090f', time: 85,
@@ -41,9 +41,9 @@ export default {
       snap: () => ({ bm: bombs.map((b) => [b.p.i, b.t < 3 ? 2 : b.t < 6 ? 1 : 0]) }),
       bot(p) {
         const free = g.P.filter((q) => !(q.dead > 0));
-        if (has(p)) { const e = nearest(p, free.filter((q) => !has(q) && !q.imm)); if (e) { steer(p, e.x + e.vx * 0.2, e.y + e.vy * 0.2, 0.92); if (dist(p, e) < 220 && Math.random() < 0.05) p.in.a = 1; } return; }
+        if (has(p)) { const e = nearest(p, free.filter((q) => !has(q) && !q.imm)); if (e) { steer(p, e.x + e.vx * 0.2, e.y + e.vy * 0.2, 0.92); if (dist(p, e) < 220 && luck(p, 0.05)) p.in.a = 1; } return; }
         const h = nearest(p, bombs.map((b) => b.p));
-        if (h && dist(p, h) < 480) { const [x, y] = unit(p.x - h.x, p.y - h.y), c = [(800 - p.x) / 800, (450 - p.y) / 450]; const k = Math.hypot(c[0], c[1]) > 0.7 ? 1.3 : 0.3; const [a, b] = unit(x + c[0] * k + c[1] * 0.4, y + c[1] * k - c[0] * 0.4); p.in.x = a * 0.9; p.in.y = b * 0.9; if (dist(p, h) < 150 && Math.random() < 0.05) p.in.a = 1; }
+        if (h && dist(p, h) < 480) { const [x, y] = unit(p.x - h.x, p.y - h.y), c = [(800 - p.x) / 800, (450 - p.y) / 450]; const k = Math.hypot(c[0], c[1]) > 0.7 ? 1.3 : 0.3; const [a, b] = unit(x + c[0] * k + c[1] * 0.4, y + c[1] * k - c[0] * 0.4); p.in.x = a * 0.9; p.in.y = b * 0.9; if (dist(p, h) < 150 && luck(p, 0.05)) p.in.a = 1; }
         else { p.in.x *= 0.9; p.in.y *= 0.9; }
       },
     };

@@ -1,4 +1,4 @@
-import { moveTop, keepIn, bump, unit, rand, nearest, dist, steer, angDiff, TAU, R, R1 } from '../lib.js';
+import { moveTop, keepIn, bump, unit, rand, nearest, dist, steer, angDiff, TAU, R, R1, luck } from '../lib.js';
 const K = { s: { hp: 2, r: 28, v: 95 }, f: { hp: 1, r: 22, v: 185 }, t: { hp: 9, r: 50, v: 60 }, b: { hp: 55, r: 95, v: 37 } };
 const WAVES = 5;
 export default {
@@ -43,7 +43,7 @@ export default {
         if (dn && dist(p, dn) <= 90) { if (e) steer(p, e.x, e.y, 0.3); else p.in.x = p.in.y = 0; p.in.a = e ? 1 : 0; return; }
         if (!e) { if (dist(p, heart) > 220) steer(p, 800, 450, 0.7); else p.in.x = p.in.y = 0; return; }
         const d = dist(p, e); if (d < 170) steer(p, 2 * p.x - e.x, 2 * p.y - e.y); else steer(p, e.x, e.y, d > 420 ? 0.9 : 0.3); if (d < 170 && Math.random() < 0.3) p.dir = Math.atan2(e.y - p.y, e.x - p.x);
-        if (Math.random() < 0.35) p.in.a = 1;
+        if (luck(p, 0.35)) p.in.a = 1;
       },
     };
   },

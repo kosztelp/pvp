@@ -47,6 +47,10 @@ Ezek szabadon keverhetők. A rajzos játékokban gépen egérrel, vagy a kurzort
 
 **Csavarok:** egyes menetekben meglepetésszabály jön: *Turbó* (gyorsabb tempó), *Áramszünet* (csak a játékosok fénye világít) vagy *Tükör* (fordított irányítás). A menüben kikapcsolható.
 
+## Botok
+
+A botok számát a főmenü léptetője állítja. Egy bot kártyájára kattintva változik az erőssége: **könnyű**, **közepes** vagy **nehéz**. Telefonról a „Játékok” listában állítható.
+
 ## Menü és szünet
 
 Az **Esc** vagy a **P** billentyű, a kontroller **Start** gombja vagy a bal felső ikon nyitja. Menet közben az egész játék megáll. A telefonos kontrolleren a választó játékos „Szünet” gombja ugyanezt teszi. Az **M** billentyű a hangot kapcsolja.

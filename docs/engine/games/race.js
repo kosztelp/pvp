@@ -55,7 +55,7 @@ export default {
       pl: (p) => ({ a: +p.h.toFixed(2), n: +p.nit.toFixed(2), bo: p.boost ? 1 : 0 }),
       snap: () => ({ bl: blots.map((b) => [R(b.x), R(b.y), b.c]) }),
       bot(p) {
-        p.skill ??= 0.86 + Math.random() * 0.14; const q = at(p.idx + 13), k = at(p.idx + 30), a = Math.atan2(q[1] - p.y, q[0] - p.x);
+        p.skill ??= [0.86, 0.86, 0.98][p.lv] + Math.random() * [0.1, 0.14, 0.02][p.lv]; const q = at(p.idx + 13), k = at(p.idx + 30), a = Math.atan2(q[1] - p.y, q[0] - p.x);
         p.in.x = Math.cos(a) * p.skill; p.in.y = Math.sin(a) * p.skill;
         if (p.nit > 0.4 && Math.abs(angDiff(p.h, Math.atan2(k[1] - p.y, k[0] - p.x))) < 0.25) p.in.a = 1; if (Math.random() < 0.004) p.in.b = 1;
       },

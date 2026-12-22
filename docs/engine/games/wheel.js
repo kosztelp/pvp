@@ -93,7 +93,7 @@ export default {
       },
       pl: (p) => ({ a: +p.ang.toFixed(2), sk: p.stuck > 2 && !p.place ? 1 : 0, pc: p.place }),
       snap() { const w = [...ch].map((i) => [i, g.P[i].wh.map((q) => q.map(R))]); ch.clear(); return { w }; },
-      bot(p, dt) { p.botIn -= dt; if (p.place || (p.wh && p.stuck < 1.6) || p.botIn > 0) return; p.k = (p.k ?? Math.floor(rand(3))) + 1; const inT = T.ceil.some((c) => p.x > c[0] - 90 && p.x < c[1]); setWheel(p, inT ? circle(rand(38, 52)) : [circle(80), hook(95), circle(60), hook(75)][p.k % 4]); p.botIn = 1.2; },
+      bot(p, dt) { p.botIn -= dt; if (p.place || (p.wh && p.stuck < [3, 1.6, 0.7][p.lv]) || p.botIn > 0) return; p.k = (p.k ?? Math.floor(rand(3))) + 1; const inT = T.ceil.some((c) => p.x > c[0] - 90 && p.x < c[1]); setWheel(p, inT ? circle(rand(38, 52)) : [circle(80), hook(95), circle(60), hook(75)][p.k % 4]); p.botIn = [2.4, 1.2, 0.5][p.lv]; },
     };
   },
 };

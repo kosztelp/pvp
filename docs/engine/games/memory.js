@@ -43,7 +43,7 @@ export default {
     const padFor = (p) => ({ kind: 'memo', round: rd, on: ph === 'draw' && !p.ok, btn: ph === 'draw' ? (p.ok ? 'Mégis rajzolok' : 'Kész') : ph === 'show' && !p.ok ? 'Mehet tovább' : '', text: ph === 'draw' ? (p.ok ? 'Várjuk a többieket' : 'Rajzold le fejből') : ph === 'show' ? `${p.last} pont` : 'Nézd a képernyőt' });
     const pads = () => g.P.forEach((p) => g.pad(p, padFor(p)));
     const clear = () => g.P.forEach((p) => { p.dr = []; p.last = 0; p.ok = p.open = p.got = false; dirty.add(p.i); p.botAt = rand(5, 13); }); clear();
-    const bot = (p) => { const e = rand(3, 14), k = rand(6), w = rand(0.02, 0.05); p.dr = SHAPES[order[rd]].map((l) => [0, 7, ...l.map((v, i) => R(v + Math.sin(i * w + k + (i % 2) * 2) * e))]); p.ok = true; dirty.add(p.i); };
+    const bot = (p) => { const [lo, hi] = [[12, 24], [3, 14], [1, 5]][p.lv], e = rand(lo, hi), k = rand(6), w = rand(0.02, 0.05); p.dr = SHAPES[order[rd]].map((l) => [0, 7, ...l.map((v, i) => R(v + Math.sin(i * w + k + (i % 2) * 2) * e))]); p.ok = true; dirty.add(p.i); };
     const give = (p) => { if (!p.got) { p.got = true; p.score += p.last; } };
     const gallery = () => { ph = 'show'; left = T.show; g.P.forEach((p) => { p.open = true; give(p); p.ok = p.bot; }); g.fx('goal', -999, 0); };
     const turn = () => { at = 0; if (!queue.length) return gallery(); left = per; queue[0].open = true; g.fx('drop', -999, 0); };

@@ -13,6 +13,8 @@ export const R = Math.round, R1 = (v) => Math.round(v * 10) / 10;
 export const unit = (x, y, dx = 1, dy = 0) => { const l = Math.hypot(x, y); return l < 1e-6 ? [dx, dy] : [x / l, y / l]; };
 
 /** Bot: mozogj a cél felé (vagy tőle el). */
+/** Egy bot esélye valamire ebben a képkockában: a szintje szorozza (könnyű, közepes, nehéz). */
+export const luck = (p, c) => Math.random() < c * [0.4, 1, 2.4][p.lv ?? 1];
 export const steer = (p, x, y, k = 1) => { const [a, b] = unit(x - p.x, y - p.y, 0, 0); p.in.x = a * k; p.in.y = b * k; };
 
 /** Felülnézetes mozgás csúszással; a nézési irányt is frissíti. */

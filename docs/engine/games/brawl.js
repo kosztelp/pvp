@@ -1,4 +1,4 @@
-import { stepPlat, angDiff, clamp, pick, nearest, R } from '../lib.js';
+import { stepPlat, angDiff, clamp, pick, nearest, R, luck } from '../lib.js';
 const PLATS = [{ x: 300, y: 690, w: 1000, solid: 1 }, { x: 380, y: 520, w: 240 }, { x: 980, y: 520, w: 240 }, { x: 670, y: 370, w: 260 }];
 /** Az ütés hatótávja és fél szöge; a megjelenítés is ezt rajzolja. */
 export const REACH = 88, ARC = 0.75;
@@ -48,9 +48,9 @@ export default {
         const dx = e.x - p.x, dy = e.y - p.y;
         if (Math.abs(dx) > 60) p.in.x = Math.sign(dx) * 0.8;
         else p.face = Math.sign(dx) || 1;
-        if (dy < -90 && Math.random() < 0.06) p.in.a = 1;
+        if (dy < -90 && luck(p, 0.06)) p.in.a = 1;
         if (dy > 110 && p.ground && !p.ground.solid) p.in.y = 1;
-        if (Math.hypot(dx, dy) < 125 && Math.random() < 0.1) { p.in.b = 1; if (dy < -50) p.in.y = -1; }
+        if (Math.hypot(dx, dy) < 125 && luck(p, 0.1)) { p.in.b = 1; if (dy < -50) p.in.y = -1; }
       },
     };
   },

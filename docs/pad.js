@@ -34,7 +34,7 @@ $('#redraw').onclick = () => { release(); edit(); };
 
 // --- állapot, menü ---
 function status() {
-  const cap = st.cap === me, lob = st.phase === 'lobby', m = $('#menu'); m.hidden = !cap || st.phase === 'podium' || st.phase === 'result'; m.textContent = lob ? 'Játékok' : 'Szünet'; labels(); pause(cap); $('#redraw').hidden = !lob; $('#next').hidden = !(cap && (st.phase === 'result' || st.phase === 'podium')); if (!lob) $('#pick').close(); if (!lob && !$('#edit').hidden && me) { $('#ready').click(); show('pad'); } waitText();
+  const cap = st.cap === me, lob = st.phase === 'lobby', m = $('#menu'); m.hidden = !cap || st.phase === 'podium' || st.phase === 'result'; m.textContent = lob ? 'Játékok' : 'Szünet'; labels(); pause(cap); $('#redraw').hidden = !lob; $('#next').hidden = !(cap && (st.phase === 'result' || st.phase === 'podium')); if (!lob) $('#pick').close(); else if ($('#pick').open) menu(); if (!lob && !$('#edit').hidden && me) { $('#ready').click(); show('pad'); } waitText();
 }
 $('#menu').onclick = () => { if (st.phase === 'lobby') { release(); menu(); $('#pick').showModal(); } else { release(); send({ m: 'cmd', c: 'pause' }); } };
 /** Szünetben mindenki látja, hogy áll a játék; folytatni a választó játékos tud. */
@@ -44,7 +44,7 @@ $('#shut').onclick = () => $('#pick').close(); $('#next').onclick = () => send({
 function menu() {
   const L = $('#list'); L.replaceChildren(); const sec = (t, items) => { const h = document.createElement('h3'), g = document.createElement('div'); h.textContent = t; g.className = 'g'; for (const [id, n, go, keep] of items) { const b = document.createElement('button'); b.textContent = n; b.toggleAttribute('aria-current', !!id && id === st.sel); b.onclick = () => { send({ m: 'cmd', ...go }); if (!keep) $('#pick').close(); }; g.append(b); } L.append(h, g); };
   const of = (c) => games.filter((g) => g.cat === c).map((g) => [g.id, g.name, { c: 'start', id: g.id }]);
-  sec('Egész estés', [['cup', 'Kupa', { c: 'cup' }], ['random', 'Véletlen', { c: 'random' }]]); sec('Egymás ellen', of('vs')); sec('Együtt', of('coop')); sec('Botok', [['', 'Új bot', { c: 'bot+' }, 1], ['', 'Bot el', { c: 'bot-' }, 1]]);
+  sec('Egész estés', [['cup', 'Kupa', { c: 'cup' }], ['random', 'Véletlen', { c: 'random' }]]); sec('Egymás ellen', of('vs')); sec('Együtt', of('coop')); sec('Botok', [['', 'Új bot', { c: 'bot+' }, 1], ['', 'Bot el', { c: 'bot-' }, 1], ...st.players.filter((p) => p.bot).map((p) => ['', `${p.name}: ${['könnyű', 'közepes', 'nehéz'][p.lv]}`, { c: 'level', id: p.id }, 1])]);
 }
 function waitText() {
   if (pad?.kind !== 'wait' || !st) return; const [h, p] = [$('#wait h2'), $('#wait p')]; if (pad.why === 'late') { h.textContent = 'Te jössz a következőben'; p.textContent = 'Most megy egy menet.'; return; }

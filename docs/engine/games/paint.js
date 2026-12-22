@@ -1,4 +1,4 @@
-import { moveTop, keepIn, bump, unit, TAU, nearest, dist, steer, rand, R } from '../lib.js';
+import { moveTop, keepIn, bump, unit, TAU, nearest, dist, steer, rand, R, luck } from '../lib.js';
 const Q = 20, GW = 80, GH = 45;
 export default {
   id: 'paint', name: 'Terület', cat: 'vs', kind: 'ügyesség', bg: '#c9ccc6', time: 70,
@@ -29,8 +29,8 @@ export default {
       },
       pl: (p) => ({ c: p.cd ? 0 : 1, st: p.stun ? 1 : 0 }), snap() { const s = { sp }; sp = []; return s; },
       bot(p) {
-        if (!p.goal || dist(p, p.goal) < 60 || Math.random() < 0.008) { let b = null, bs = -1; for (let k = 0; k < 14; k++) { const x = rand(40, 1560), y = rand(40, 860), o = grid[Math.floor(y / Q) * GW + Math.floor(x / Q)], s = (o === p.i ? 0 : o >= 0 ? 2 : 1.6) - Math.hypot(x - p.x, y - p.y) / 1100 + rand(0.3); if (s > bs) { bs = s; b = { x, y }; } } p.goal = b; }
-        steer(p, p.goal.x, p.goal.y, 0.85); const e = nearest(p, g.P); if (!p.cd && Math.random() < (e && dist(p, e) < 170 ? 0.05 : 0.006)) p.in.a = 1;
+        if (!p.goal || dist(p, p.goal) < 60 || Math.random() < 0.008) { let b = null, bs = -1; for (let k = 0; k < [5, 14, 40][p.lv]; k++) { const x = rand(40, 1560), y = rand(40, 860), o = grid[Math.floor(y / Q) * GW + Math.floor(x / Q)], s = (o === p.i ? 0 : o >= 0 ? 2 : 1.6) - Math.hypot(x - p.x, y - p.y) / 1100 + rand(0.3); if (s > bs) { bs = s; b = { x, y }; } } p.goal = b; }
+        steer(p, p.goal.x, p.goal.y, 0.85); const e = nearest(p, g.P); if (!p.cd && luck(p, e && dist(p, e) < 170 ? 0.05 : 0.006)) p.in.a = 1;
       },
     };
   },

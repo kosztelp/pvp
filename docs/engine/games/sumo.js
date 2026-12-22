@@ -1,4 +1,4 @@
-import { TAU, rand, dist, moveTop, bump, nearest, steer, unit, R1, lerp } from '../lib.js';
+import { TAU, rand, dist, moveTop, bump, nearest, steer, unit, R1, lerp, luck } from '../lib.js';
 const CX = 800, CY = 470, FREE = 650, EXTRA = 350;
 /** FREE erősségig a lökés változatlan, fölötte lágyan telítődik: FREE + EXTRA a plafon. */
 const soften = (p, vx, vy) => { const dx = p.vx - vx, dy = p.vy - vy, d = Math.hypot(dx, dy); if (d <= FREE) return; const k = (FREE + EXTRA * Math.tanh((d - FREE) / EXTRA)) / d; p.vx = vx + dx * k; p.vy = vy + dy * k; };
@@ -37,7 +37,11 @@ export default {
       bot(p) {
         const e = nearest(p, g.P.filter((q) => !(q.dead > 0))), edge = Math.hypot(p.x - CX, p.y - CY);
         if (edge > rad * 0.72 || !e) { steer(p, CX, CY); p.in.b = edge > rad * 0.85 ? 1 : 0; return; }
-        steer(p, e.x, e.y, 0.85); if (dist(p, e) < 190 && Math.random() < 0.035) p.in.a = 1;
+        if (p.lv === 2) { // a nehéz bot a közép felől támad, és csak akkor lendül, ha kifelé löki a másikat
+          const [ox, oy] = unit(e.x - CX, e.y - CY), [tx, ty] = unit(e.x - p.x, e.y - p.y), good = ox * tx + oy * ty, d = dist(p, e); if (edge > rad * 0.6 && good < 0.2) { p.in.b = d < 130 ? 1 : 0; steer(p, CX, CY); return; }
+          steer(p, e.x + e.vx * 0.12 - ox * (good < 0.5 ? 80 : 0), e.y + e.vy * 0.12 - oy * (good < 0.5 ? 80 : 0)); if (d < 190 && good > 0.4 && edge < rad * 0.6 && Math.random() < 0.15) p.in.a = 1; return;
+        }
+        steer(p, e.x, e.y, 0.85); if (dist(p, e) < 190 && luck(p, 0.035)) p.in.a = 1;
       },
     };
   },

@@ -203,10 +203,12 @@ const local = makeLocal({
 });
 local.pointer(cv, (e) => { const r = cv.getBoundingClientRect(); return [((e.clientX - r.left) / r.width) * 1600, ((e.clientY - r.top) / r.height) * 900]; }, area);
 let editing = null; const ed = makeEditor((n, a) => { local.look(editing, n, a); $('#edit').close(); });
+const LEVELS = ['Könnyű', 'Közepes', 'Nehéz'];
 function slots() {
   if (!games.length || !st) return; const mine = new Map([...local.all.values()].filter((p) => p.id !== null).map((p) => [p.id, p.key]));
   const team = st.players.map((p) => {
-    const k = mine.get(p.id), d = el('div', `man${p.on ? '' : ' off'}`), e = el(k ? 'button' : 'div', 'face'); d.dataset.i = st.ids.indexOf(p.id); d.style.setProperty('--c', COLORS[p.c]); e.append(avatar(p.id, p.c, 200), el('b', '', p.name), el('small', '', p.id === st.cap ? 'választ' : k ? 'átrajzolás' : p.bot ? 'bot' : p.on ? 'telefon' : 'kilépett')); d.append(e);
+    const k = mine.get(p.id), d = el('div', `man${p.on ? '' : ' off'}`), e = el(k || p.bot ? 'button' : 'div', 'face'); d.dataset.i = st.ids.indexOf(p.id); d.style.setProperty('--c', COLORS[p.c]); e.append(avatar(p.id, p.c, 200), el('b', '', p.name), el('small', '', p.id === st.cap ? 'választ' : k ? 'átrajzolás' : p.bot ? '' : p.on ? 'telefon' : 'kilépett')); d.append(e);
+    if (p.bot) { const t = LEVELS[p.lv], s = e.querySelector('small'); s.className = 'lv'; s.dataset.lv = p.lv; s.append(el('i'), el('i'), el('i'), t); e.title = 'Kattints az erősséghez'; e.setAttribute('aria-label', `${p.name}, bot, erősség: ${t}. Kattintásra változik.`); e.onclick = () => { cmd('level', p.id); sfx('tick'); }; }
     if (k) { const lp = local.all.get(k); e.onclick = () => { editing = k; ed.open(lp.name, lp.art, COLORS[lp.c], 'Kész'); $('#edit').showModal(); }; const x = el('button', 'x', '×'); x.setAttribute('aria-label', `${p.name} kiszáll`); x.onclick = () => local.leave(k); d.append(x); } return d;
   });
   const list = local.slots(), free = list.filter(([k]) => !local.all.has(k)).map(([k, key, how]) => { const b = el('button', 'join'); b.append(el('b', '', key), el('span', '', 'Beszállás'), el('small', '', how)); b.onclick = () => local.join(k); return b; });

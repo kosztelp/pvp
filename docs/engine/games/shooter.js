@@ -1,4 +1,4 @@
-import { moveTop, keepIn, circleRect, segDist, bump, unit, rand, pick, nearest, dist, angDiff, steer, clamp, R, R1 } from '../lib.js';
+import { moveTop, keepIn, circleRect, segDist, bump, unit, rand, pick, nearest, dist, angDiff, steer, clamp, R, R1, luck } from '../lib.js';
 const C = 100, SPEED = 470, LIFE = 2.7, TURN = 15; // a lövedék elől ki lehet térni
 const MAPS = [
   ['................', '..##........##..', '..#..........#..', '......#..#......', '....#..##..#....', '......#..#......', '..#..........#..', '..##........##..', '................'],
@@ -55,9 +55,13 @@ export default {
       snap() { const w = walls.filter((q) => q.ch).map((q) => { q.ch = 0; return [q.i, q.hp]; }); return { o: bullets.map((b) => ({ i: b.i, x: R1(b.x), y: R1(b.y), r: b.r, c: b.o.i })), it: items.map((i) => [R(i.x), R(i.y), i.k]), w }; },
       bot(p, dt) {
         const e = nearest(p, g.P.filter((q) => !(q.dead > 0))); if (!e) return;
-        p.wob = (p.wob ?? rand(6)) + dt; const d = dist(p, e), a = Math.atan2(e.y - p.y, e.x - p.x) + (d < 330 ? 1.5 : 0.5) * Math.sin(p.wob * 1.7);
+        p.wob = (p.wob ?? rand(6)) + dt; const d = dist(p, e), lead = p.lv === 2 ? Math.min(0.5, d / SPEED) * 0.5 : 0, to = Math.atan2(e.y + e.vy * lead - p.y, e.x + e.vx * lead - p.x), a = to + (d < 330 ? 1.5 : 0.5) * Math.sin(p.wob * 1.7);
         p.in.x = Math.cos(a) * 0.8; p.in.y = Math.sin(a) * 0.8;
-        if (Math.abs(angDiff(p.dir, Math.atan2(e.y - p.y, e.x - p.x))) < 0.5 && Math.random() < 0.12) p.in.a = 1;
+        if (Math.abs(angDiff(p.dir, to)) < [0.8, 0.5, 0.3][p.lv] && luck(p, 0.12)) p.in.a = 1;
+        if (p.lv === 2) for (const b of bullets) { // kitér a felé tartó lövedék elől
+          const rx = p.x - b.x, ry = p.y - b.y, v = Math.hypot(b.vx, b.vy), al = (rx * b.vx + ry * b.vy) / v, off = (rx * -b.vy + ry * b.vx) / v; if (b.o === p || al < 0 || al > 300 || Math.abs(off) > p.r + b.r + 14) continue;
+          const s = off < 0 ? -1 : 1; p.in.x = (-b.vy / v) * s; p.in.y = (b.vx / v) * s; if (al < 90) p.in.b = 1; break;
+        }
         if (Math.random() < 0.006) p.in.b = 1;
       },
     };

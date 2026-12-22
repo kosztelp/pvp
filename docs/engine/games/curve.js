@@ -1,4 +1,4 @@
-import { angDiff, clamp, rand, TAU, R } from '../lib.js';
+import { angDiff, clamp, rand, TAU, R, luck } from '../lib.js';
 const Q = 4, GW = 400, GH = 225, B = 14, NOSE = 12, JUMP = 3;
 export default {
   id: 'curve', name: 'Fénycsík', cat: 'vs', kind: 'ügyesség', bg: '#090e20', time: 110,
@@ -39,9 +39,9 @@ export default {
       pl: (p) => ({ d: p.out, a: +p.dir.toFixed(2), j: p.jump ? 1 : 0, jr: p.jc ? 0 : 1 }),
       snap() { const s = { n: delta, cl: clear }; delta = []; clear = 0; return s; },
       bot(p) {
-        const look = (a) => { for (let d = 14; d < 260; d += 7) { const x = p.x + Math.cos(a) * d, y = p.y + Math.sin(a) * d, u = -Math.sin(a) * 9, v = Math.cos(a) * 9; if (blocked(p, x, y, tick) || blocked(p, x + u, y + v, tick) || blocked(p, x - u, y - v, tick)) return d; } return 260; };
-        let best = -1, ba = p.dir; for (const o of [0, 0.35, -0.35, 0.8, -0.8, 1.3, -1.3]) { const d = look(p.dir + o) - Math.abs(o) * 14 + rand(8); if (d > best) { best = d; ba = p.dir + o; } }
-        p.in.x = Math.cos(ba); p.in.y = Math.sin(ba); if (best < 45 && Math.random() < 0.2) p.in.a = 1;
+        const far = [110, 260, 480][p.lv], look = (a) => { for (let d = 14; d < far; d += 7) { const x = p.x + Math.cos(a) * d, y = p.y + Math.sin(a) * d, u = -Math.sin(a) * 9, v = Math.cos(a) * 9; if (blocked(p, x, y, tick) || blocked(p, x + u, y + v, tick) || blocked(p, x - u, y - v, tick)) return d; } return far; };
+        let best = -1, ba = p.dir; for (const o of p.lv === 2 ? [0, 0.2, -0.2, 0.45, -0.45, 0.8, -0.8, 1.2, -1.2, 1.7, -1.7] : [0, 0.35, -0.35, 0.8, -0.8, 1.3, -1.3]) { const d = look(p.dir + o) - Math.abs(o) * 14 + rand(8); if (d > best) { best = d; ba = p.dir + o; } }
+        p.in.x = Math.cos(ba); p.in.y = Math.sin(ba); if (best < 45 && luck(p, 0.2)) p.in.a = 1;
       },
     };
   },

@@ -1,4 +1,4 @@
-import { moveTop, circleRect, bump, unit, clamp, dist, steer, R1 } from '../lib.js';
+import { moveTop, circleRect, bump, unit, clamp, dist, steer, R1, luck } from '../lib.js';
 const X0 = 110, X1 = 1490, Y0 = 90, Y1 = 850, GY0 = 340, GY1 = 600, POST = 8, CR = 96, BTN = 44, BALL = 19;
 /** A fakeret lekerekített sarka: ami belelógna, azt visszatolja és visszapattintja. */
 function corner(o, e) {
@@ -53,8 +53,8 @@ export default {
         const b = [...balls].sort((x, y) => dist(p, x) - dist(p, y))[0], gx = p.team ? X0 : X1, own = p.team ? X1 : X0, mates = g.P.filter((q) => q.team === p.team);
         const first = mates.reduce((a, q) => (dist(q, b) < dist(a, b) ? q : a), p) === p;
         if (!first) { steer(p, (b.x + own) / 2, (b.y + 470) / 2 + (p.i % 3 - 1) * 90, 0.7); return; }
-        p.aim = p.aim === undefined || Math.random() < 0.01 ? (Math.random() - 0.5) * 420 : p.aim; const [ax, ay] = unit(gx - b.x, 470 + p.aim * Math.min(1, Math.abs(gx - b.x) / 500) - b.y); steer(p, b.x - ax * 55, b.y - ay * 55, 0.9);
-        const [dx, dy] = unit(b.x - p.x, b.y - p.y); if (dist(p, b) < 95 && dx * ax + dy * ay > 0.6) { p.in.x = ax; p.in.y = ay; if (Math.random() < 0.15) p.in.a = 1; } else if (dist(p, b) < 95 && Math.random() < 0.03) { p.in.y = Math.random() < 0.5 ? -1 : 1; p.in.a = 1; }
+        p.aim = p.aim === undefined || Math.random() < 0.01 ? (Math.random() - 0.5) * [640, 420, 240][p.lv] : p.aim; const [ax, ay] = unit(gx - b.x, 470 + p.aim * Math.min(1, Math.abs(gx - b.x) / 500) - b.y); steer(p, b.x - ax * 55, b.y - ay * 55, 0.9);
+        const [dx, dy] = unit(b.x - p.x, b.y - p.y); if (dist(p, b) < 95 && dx * ax + dy * ay > 0.6) { p.in.x = ax; p.in.y = ay; if (luck(p, 0.15)) p.in.a = 1; } else if (dist(p, b) < 95 && Math.random() < 0.03) { p.in.y = Math.random() < 0.5 ? -1 : 1; p.in.a = 1; }
       },
     };
   },
