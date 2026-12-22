@@ -32,7 +32,7 @@ Ezek szabadon keverhetők. A rajzos játékokban gépen egérrel, vagy a kurzort
 | **Detonátor** | Ketyeg. Érj hozzá valakihez, és add tovább, mielőtt nálad robban. |
 | **Nagydíj** | 4 kör. Arra mész, amerre a kart húzod. A turbó visszatölt, az olaj megpörget. |
 | **Terep** | Rajzolj kereket, és indulj. Ha elakadsz, rajzolj másikat menet közben. |
-| **Fénycsík** | Megszakítás nélkül fényt húzol magad után. Ne menj neki semminek, szorult helyzetben ugord át. |
+| **Fénycsík** | Fényt húzol magad után, ami csak ugráskor szakad meg. Ne menj neki semminek, szorult helyzetben ugorj. |
 | **Terület** | Foglald el a padlót a saját színeddel. A végén a legnagyobb terület nyer. |
 | **Gombfoci** | Két csapat gombjai a posztón, két kapu. A lövés arra megy, amerre a nyíl mutat. Az utolsó fél percben bejön a második labda. |
 | **Memória** | Pár másodpercig látod az ábrát, aztán fejből kell lerajzolnod. |
