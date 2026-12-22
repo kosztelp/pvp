@@ -1,15 +1,15 @@
 import { angDiff, clamp, rand, TAU, R } from '../lib.js';
-const Q = 4, GW = 400, GH = 225, B = 14, NOSE = 12;
+const Q = 4, GW = 400, GH = 225, B = 14, NOSE = 12, JUMP = 3;
 export default {
   id: 'curve', name: 'Fénycsík', cat: 'vs', kind: 'ügyesség', bg: '#090e20', time: 110,
-  how: 'Fényt húzol magad után. Ne menj neki semminek, szorult helyzetben ugord át.',
+  how: 'Megszakítás nélkül fényt húzol magad után. Ne menj neki semminek, szorult helyzetben ugord át.',
   pad: { kind: 'stick', a: 'Átugrás', b: '' },
   create(g) {
     const n = g.P.length; let grid, all, delta = [], wait, clear = 0, round = 0;
     const start = () => {
       grid = new Int32Array(GW * GH); all = []; delta = []; clear = 1; wait = round++ ? 0.8 : 0.3;
       const o = rand(TAU);
-      g.P.forEach((p, i) => { const a = o + (i / n) * TAU; Object.assign(p, { r: 24, x: 800 + Math.cos(a) * 480, y: 450 + Math.sin(a) * 270, dir: a + Math.PI / 2 + rand(-0.4, 0.4), out: 0, jump: 0, jc: 0, gap: rand(1.5, 3) }); });
+      g.P.forEach((p, i) => { const a = o + (i / n) * TAU; Object.assign(p, { r: 24, x: 800 + Math.cos(a) * 480, y: 450 + Math.sin(a) * 270, dir: a + Math.PI / 2 + rand(-0.4, 0.4), out: 0, jump: 0, jc: 0 }); });
     };
     start();
     const cell = (x, y) => { const cx = Math.floor(x / Q), cy = Math.floor(y / Q); return cx < 0 || cy < 0 || cx >= GW || cy >= GH ? -1 : cy * GW + cx; };
@@ -24,15 +24,15 @@ export default {
         tick++; const sp = 175 + Math.min(70, g.t * 0.7);
         for (const p of g.P) {
           if (p.out) continue;
-          p.jc = Math.max(0, p.jc - dt); p.jump = Math.max(0, p.jump - dt); p.gap -= dt; if (p.gap < -0.3) p.gap = rand(1.5, 3.2);
+          p.jc = Math.max(0, p.jc - dt); p.jump = Math.max(0, p.jump - dt);
           if (Math.hypot(p.in.x, p.in.y) > 0.3) p.dir += clamp(angDiff(p.dir, Math.atan2(p.in.y, p.in.x)), -3.5 * dt, 3.5 * dt);
-          if (p.hit.a && !p.jc) { p.jump = 0.45; p.jc = 4; g.fx('jump', p.x, p.y, p.i); }
+          if (p.hit.a && !p.jc) { p.jump = 0.45; p.jc = JUMP; g.fx('jump', p.x, p.y, p.i); }
           const ox = p.x, oy = p.y; p.x += Math.cos(p.dir) * sp * dt; p.y += Math.sin(p.dir) * sp * dt;
           const wall = p.x < B || p.y < B || p.x > 1600 - B || p.y > 900 - B, hit = [-0.7, 0, 0.7].some((o) => blocked(p, p.x + Math.cos(p.dir + o) * NOSE, p.y + Math.sin(p.dir + o) * NOSE, tick)); // a fej orra és két válla
           if (wall || (!p.jump && hit)) {
             p.out = 1; g.fx('boom', p.x, p.y, p.i); g.buzz(p, 300); for (const q of g.P) if (!q.out) q.score++; continue;
           }
-          if (!p.jump && p.gap > 0) { mark(p, p.x, p.y, tick); const s = [p.i, R(ox), R(oy), R(p.x), R(p.y)]; delta.push(s); all.push(s); }
+          mark(p, p.x, p.y, tick); const s = [p.i, R(ox), R(oy), R(p.x), R(p.y)]; delta.push(s); all.push(s); // a csík sosem szakad meg, ugrás közben sem
         }
         if (g.P.filter((p) => !p.out).length <= (n > 1 ? 1 : 0)) { if (g.t > g.def.time - 12) g.finish(); else start(); }
       },
