@@ -165,12 +165,28 @@ export const RENDER = {
   } },
   memory: {
     grid(n) { const cols = n > 4 ? 4 : 2, rows = Math.ceil(n / cols), c = Math.min(1000 / cols, 780 / rows) - 24; return { cols, c, sx: 560 + (1000 - cols * (c + 24)) / 2, sy: 90 + (780 - rows * (c + 48)) / 2 }; },
-    area(s, i) { if (s.ph !== 'draw') return null; const { cols, c, sx, sy } = this.grid(s.p.length); return { x: sx + (i % cols) * (c + 24), y: sy + Math.floor(i / cols) * (c + 52), w: c, h: c }; },
-    init() { this.dr = {}; }, snap(s) { for (const [i, l] of s.dr) this.dr[i] = l; }, draw(ctx, G, s) {
-      floor(ctx, '#04141a', '#0f4a5a', '#7fe9ff', 0.09, 8); const big = s.ph === 'look', z = big ? 560 : 440, x = big ? 520 : 60, y = big ? 120 : 210, frame = (a, b, q, c) => { ctx.fillStyle = 'rgba(3,12,16,.72)'; ctx.fillRect(a, b, q, q); ctx.strokeStyle = c; ctx.lineWidth = 3; ctx.strokeRect(a, b, q, q); };
-      frame(x, y, z, 'rgba(127,233,255,.6)'); text(ctx, `${s.rd}/${s.of}`, x + 8, y - 30, 44, { a: 'left' });
-      if (s.sh) { ctx.save(); ctx.translate(x + z * 0.08, y + z * 0.08); ctx.scale((z * 0.84) / 200, (z * 0.84) / 200); const l = s.sh.map((q) => [0, 16, ...q]); ctx.globalAlpha = 0.22; strokeLines(ctx, l, '#7fe9ff'); ctx.globalAlpha = 1; strokeLines(ctx, s.sh.map((q) => [0, 5, ...q])); ctx.restore(); if (big) { ctx.fillStyle = '#7fe9ff'; ctx.fillRect(x, y + z + 12, z * Math.min(1, s.l / 4), 8); text(ctx, 'Jegyezd meg', 800, y + z + 62, 62); } } else text(ctx, `${s.l}`, x + z / 2, y + z / 2 + 10, 250, { o: null, c: s.l < 5 ? '#ff4b3e' : '#ffffff' });
-      if (big) return; const { cols, c, sx, sy } = this.grid(s.p.length); for (const p of s.p) { const px = sx + (p.i % cols) * (c + 24), py = sy + Math.floor(p.i / cols) * (c + 52), col = G.col(p.i); frame(px, py, c, rgba(col, 0.55)); ctx.save(); ctx.translate(px, py); ctx.scale(c / 200, c / 200); strokeLines(ctx, this.dr[p.i] || []); ctx.restore(); ctx.fillStyle = col; ctx.fillRect(px, py + c, c, 5); text(ctx, G.demo ? '' : G.who(p.i)?.name ?? '', px, py + c + 25, 25, { a: 'left' }); if (p.ls !== null) text(ctx, `${p.ls}`, px + c - 14, py + 40, 66, { a: 'right', c: col }); }
+    area(s, i) { if (s.ph !== 'draw' && s.ph !== 'show') return null; const { cols, c, sx, sy } = this.grid(s.p.length); return { x: sx + (i % cols) * (c + 24), y: sy + Math.floor(i / cols) * (c + 52), w: c, h: c }; },
+    init() { this.dr = {}; }, snap(s) { for (const [i, l] of s.dr) this.dr[i] = l; },
+    /** A rajz első `t` hányada, abban a sorrendben, ahogy készült. */
+    part(l, t) { if (t >= 1) return l; let n = Math.ceil(l.reduce((a, q) => a + q.length - 2, 0) * t / 2) * 2; const o = []; for (const q of l) { if (n < 2) break; o.push(q.slice(0, 2 + n)); n -= q.length - 2; } return o; },
+    draw(ctx, G, s) {
+      floor(ctx, '#04141a', '#0f4a5a', '#7fe9ff', 0.09, 8); const frame = (a, b, q, c) => { ctx.fillStyle = 'rgba(3,12,16,.72)'; ctx.fillRect(a, b, q, q); ctx.strokeStyle = c; ctx.lineWidth = 3; ctx.strokeRect(a, b, q, q); };
+      const art = (l, x, y, z) => { ctx.save(); ctx.translate(x, y); ctx.scale(z / 200, z / 200); strokeLines(ctx, l); ctx.restore(); }, shape = (x, y, z) => { ctx.save(); ctx.translate(x + z * 0.08, y + z * 0.08); ctx.scale((z * 0.84) / 200, (z * 0.84) / 200); const l = s.sh.map((q) => [0, 16, ...q]); ctx.globalAlpha = 0.22; strokeLines(ctx, l, '#7fe9ff'); ctx.globalAlpha = 1; strokeLines(ctx, s.sh.map((q) => [0, 5, ...q])); ctx.restore(); }, L = 'rgba(127,233,255,.6)', name = (i) => (G.demo ? '' : G.who(i)?.name ?? '');
+      if (s.ph === 'look') { frame(520, 120, 560, L); text(ctx, `${s.rd}/${s.of}`, 528, 90, 44, { a: 'left' }); shape(520, 120, 560); ctx.fillStyle = '#7fe9ff'; ctx.fillRect(520, 692, 560 * Math.min(1, s.l / 4), 8); text(ctx, 'Jegyezd meg', 800, 742, 62); return; }
+      if (s.rv) { // leleplezés: balra az eredeti, jobbra újrarajzolódik, amit a játékos csinált
+        const [i, t] = s.rv, p = s.p[i], col = G.col(i); text(ctx, 'Ez volt', 180, 84, 46, { a: 'left', c: '#bfefff' }); frame(180, 120, 580, L); shape(180, 120, 580); glow(ctx, 1130, 410, 520, col, 0.22); text(ctx, name(i), 840, 80, 62, { a: 'left', c: col }); frame(840, 120, 580, col); art(this.part(this.dr[i] || [], t), 840, 120, 580);
+        if (!(this.dr[i] || []).length) text(ctx, 'Üres lap', 1130, 410, 60, { c: '#c3cad5' }); if (p.ls !== null) text(ctx, `${p.ls} pont`, 1130, 790, 120, { c: p.ls >= 75 ? '#ffd45a' : '#ffffff' }); return;
+      }
+      frame(60, 210, 440, L); text(ctx, `${s.rd}/${s.of}`, 68, 180, 44, { a: 'left' }); if (s.sh) shape(60, 210, 440); else text(ctx, `${s.l}`, 280, 440, 250, { o: null, c: s.l < 5 ? '#ff4b3e' : '#ffffff' });
+      const { cols, c, sx, sy } = this.grid(s.p.length), draw = s.ph === 'draw', best = Math.max(...s.p.map((p) => p.ls ?? -1));
+      for (const p of s.p) {
+        const px = sx + (p.i % cols) * (c + 24), py = sy + Math.floor(p.i / cols) * (c + 52), col = G.col(p.i), key = G.mine?.(p.i) ?? null, see = !draw || key !== null; frame(px, py, c, rgba(col, p.ok || !draw ? 1 : 0.55)); if (see) art(this.dr[p.i] || [], px, py, c);
+        else if (p.ok) { ctx.fillStyle = rgba(col, 0.16); ctx.fillRect(px, py, c, c); text(ctx, 'Kész', px + c / 2, py + c / 2, c * 0.24, { c: col }); }
+        else { ctx.save(); ctx.translate(px + c / 2, py + c / 2 - 10); ctx.scale(c / 300, c / 300); ctx.save(); ctx.translate(Math.sin(now / 170 + p.i) * 16, Math.cos(now / 110 + p.i * 2) * 5); ctx.rotate(0.62); poly(ctx, [[-13, -86], [13, -86], [13, 26], [0, 56], [-13, 26]], { fill: col, stroke: INK, w: 4 }); poly(ctx, [[-13, 26], [13, 26], [0, 56]], { fill: BONE, stroke: INK, w: 3 }); ctx.restore(); ctx.restore(); text(ctx, 'Rajzol', px + c / 2, py + c * 0.84, c * 0.11, { c: '#d5dae2' }); }
+        const btn = key !== null && (draw || !p.ok); if (btn) { const h = 36, y = py + c + 7; ctx.fillStyle = p.ok ? 'rgba(255,255,255,.16)' : BONE; ctx.fillRect(px, y, c, h); text(ctx, `${draw ? (p.ok ? 'Mégis rajzolok' : 'Kész') : 'Mehet tovább'}${key ? ` (tartsd: ${key})` : ''}`, px + c / 2, y + h / 2 + 1, 22, { o: null, c: p.ok ? '#ffffff' : INK }); text(ctx, name(p.i), px + 12, py + 20, 22, { a: 'left' }); }
+        else { ctx.fillStyle = col; ctx.fillRect(px, py + c, c, 5); text(ctx, name(p.i), px, py + c + 25, 25, { a: 'left' }); if (!draw && p.ok && !G.demo && !G.who(p.i)?.bot) text(ctx, 'mehet', px + c, py + c + 25, 21, { a: 'right', c: '#c3cad5' }); }
+        if (p.ls !== null) text(ctx, `${p.ls}`, px + c - 14, py + 40, 66, { a: 'right', c: p.ls === best ? '#ffd45a' : col });
+      }
     },
   },
   horde: { draw(ctx, G, s) {

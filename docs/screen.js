@@ -15,7 +15,9 @@ const amb = $('#amb').getContext('2d'); let ambN = 0;
 const cv = $('#cv'), ctx = cv.getContext('2d'), stage = $('#stage');
 let ws, st = null, games = [], ids = [], R = null, gameId = '', cur = null, at = 0, parts = [], shake = 0, scale = 1, shown = 0;
 const gameNow = () => (gameId === 'lobby' ? demo?.id : gameId);
-const G = { get demo() { return gameId === 'lobby'; }, who: (i) => (gameId === 'lobby' ? CAST[i] : st?.players.find((p) => p.id === ids[i])), col: (i) => COLORS[G.who(i)?.c ?? 0] };
+const G = { get demo() { return gameId === 'lobby'; }, who: (i) => (gameId === 'lobby' ? CAST[i] : st?.players.find((p) => p.id === ids[i])), col: (i) => COLORS[G.who(i)?.c ?? 0],
+  /** Ezen az eszközön játszik-e: a „kész” gombjának neve, vagy null. */
+  mine: (i) => { if (gameId === 'lobby') return ''; for (const p of local.all.values()) if (p.id === ids[i]) return { kb1: 'G', kb2: ',', touch: '' }[p.key] ?? 'B'; return null; } };
 
 /** A színpad magassága kötött, a szélessége kitölti a képernyőt; a pálya középen marad. */
 function resize() {

@@ -32,31 +32,41 @@ export function similarity(A, B) {
   const d = Math.max(m(a, b), m(b, a)) * 0.65 + Math.min(m(a, b), m(b, a)) * 0.35;
   return Math.max(0, Math.min(100, R(118 * Math.exp(-d / 13) - 8)));
 }
-const T = { look: 4, draw: 16, show: 6 }, ROUNDS = 4;
+/** look: nézd meg; draw: rajzolj; rev: leleplezés egyenként; show: közös galéria, amíg mindenki továbbenged. */
+const T = { look: 4, draw: 25, show: 20 }, ROUNDS = 4, REPLAY = 1.3;
 export default {
   id: 'memory', name: 'Memória', cat: 'vs', kind: 'kreatív', bg: '#08222b', time: 0,
-  how: 'Pár másodpercig látod az ábrát, aztán fejből kell lerajzolnod.',
+  how: 'Pár másodpercig látod az ábrát, aztán fejből kell lerajzolnod. A rajzok csak a végén derülnek ki.',
   pad: { kind: 'memo' },
   create(g) {
-    const order = shuffle(Object.keys(SHAPES)).slice(0, ROUNDS); let ph = 'look', left = T.look, rd = 0; const dirty = new Set();
-    const pads = () => g.P.forEach((p) => g.pad(p, { kind: 'memo', on: ph === 'draw', round: rd, text: ph === 'look' ? 'Nézd a képernyőt' : ph === 'draw' ? 'Rajzold le fejből' : `${p.last} pont` }));
-    const clear = () => g.P.forEach((p) => { p.dr = []; p.last = 0; dirty.add(p.i); p.botAt = rand(5, 13); }); clear();
-    const bot = (p) => { const e = rand(3, 14), k = rand(6), w = rand(0.02, 0.05); p.dr = SHAPES[order[rd]].map((l) => [0, 7, ...l.map((v, i) => R(v + Math.sin(i * w + k + (i % 2) * 2) * e))]); dirty.add(p.i); };
+    const order = shuffle(Object.keys(SHAPES)).slice(0, ROUNDS); let ph = 'look', left = T.look, rd = 0, queue = [], per = 3.6, at = 0; const dirty = new Set(), men = () => g.P.filter((p) => !p.bot);
+    const padFor = (p) => ({ kind: 'memo', round: rd, on: ph === 'draw' && !p.ok, btn: ph === 'draw' ? (p.ok ? 'Mégis rajzolok' : 'Kész') : ph === 'show' && !p.ok ? 'Mehet tovább' : '', text: ph === 'draw' ? (p.ok ? 'Várjuk a többieket' : 'Rajzold le fejből') : ph === 'show' ? `${p.last} pont` : 'Nézd a képernyőt' });
+    const pads = () => g.P.forEach((p) => g.pad(p, padFor(p)));
+    const clear = () => g.P.forEach((p) => { p.dr = []; p.last = 0; p.ok = p.open = p.got = false; dirty.add(p.i); p.botAt = rand(5, 13); }); clear();
+    const bot = (p) => { const e = rand(3, 14), k = rand(6), w = rand(0.02, 0.05); p.dr = SHAPES[order[rd]].map((l) => [0, 7, ...l.map((v, i) => R(v + Math.sin(i * w + k + (i % 2) * 2) * e))]); p.ok = true; dirty.add(p.i); };
+    const give = (p) => { if (!p.got) { p.got = true; p.score += p.last; } };
+    const gallery = () => { ph = 'show'; left = T.show; g.P.forEach((p) => { p.open = true; give(p); p.ok = p.bot; }); g.fx('goal', -999, 0); };
+    const turn = () => { at = 0; if (!queue.length) return gallery(); left = per; queue[0].open = true; g.fx('drop', -999, 0); };
     pads();
     return {
-      init: () => { g.P.forEach((p) => dirty.add(p.i)); return {}; },
-      padFor: (p) => ({ kind: 'memo', on: ph === 'draw', round: rd, text: ph === 'draw' ? 'Rajzold le fejből' : 'Nézd a képernyőt' }),
-      msg(p, m) { if (ph === 'draw' && m.m === 'draw') { p.dr = cleanStrokes(m.l, 60); dirty.add(p.i); } },
+      init: () => { g.P.forEach((p) => dirty.add(p.i)); return {}; }, padFor,
+      msg(p, m) {
+        if (ph === 'draw' && m.m === 'draw' && !p.ok) { p.dr = cleanStrokes(m.l, 60); dirty.add(p.i); }
+        else if (m.m === 'ok' && (ph === 'draw' ? p.dr.length : ph === 'show' && !p.ok)) { p.ok = !p.ok; g.fx('tick', -999, 0); g.pad(p, padFor(p)); }
+      },
       step(dt) {
-        left -= dt; if (ph === 'draw') g.P.forEach((p) => { if (p.bot && T.draw - left > p.botAt && !p.dr.length) bot(p); });
+        left -= dt; at += dt; if (ph === 'draw') g.P.forEach((p) => { if (p.bot && T.draw - left > p.botAt && !p.dr.length) bot(p); });
+        if (ph === 'rev' && at > REPLAY + 0.3 && !queue[0].got) { give(queue[0]); g.fx(queue[0].last >= 75 ? 'goal' : 'pick', -999, 0); }
+        if ((ph === 'draw' && g.P.every((p) => p.ok)) || (ph === 'show' && men().length && men().every((p) => p.ok))) left = Math.min(left, 0.6); // mindenki kész
         if (left > 0) return;
         if (ph === 'look') { ph = 'draw'; left = T.draw; g.fx('alarm', 800, 450); }
-        else if (ph === 'draw') { ph = 'show'; left = T.show; g.P.forEach((p) => { p.last = similarity(p.dr.map((l) => l.slice(2)), SHAPES[order[rd]]); p.score += p.last; }); g.fx('goal', 800, 200); }
+        else if (ph === 'draw') { g.P.forEach((p) => { p.last = similarity(p.dr.map((l) => l.slice(2)), SHAPES[order[rd]]); }); queue = men().sort((a, b) => a.last - b.last); per = queue.length > 4 ? 2.8 : 3.6; ph = 'rev'; turn(); }
+        else if (ph === 'rev') { queue.shift(); turn(); if (ph === 'rev') return; }
         else if (++rd >= ROUNDS) { rd--; g.finish(); return; } else { ph = 'look'; left = T.look; clear(); }
         pads();
       },
-      pl: (p) => ({ ls: ph === 'show' ? p.last : null }),
-      snap() { const dr = [...dirty].map((i) => [i, g.P[i].dr]); dirty.clear(); return { ph, l: Math.ceil(left), rd: rd + 1, of: ROUNDS, nm: order[rd], sh: ph === 'draw' ? null : SHAPES[order[rd]].map((l) => l.map(R)), dr }; },
+      pl: (p) => ({ ls: p.got ? p.last : null, ok: p.ok ? 1 : 0, op: p.open ? 1 : 0 }),
+      snap() { const dr = [...dirty].map((i) => [i, g.P[i].dr]); dirty.clear(); return { ph, l: ph === 'look' || ph === 'draw' ? Math.ceil(Math.max(0, left)) : null, rd: rd + 1, of: ROUNDS, nm: order[rd], sh: ph === 'draw' ? null : SHAPES[order[rd]].map((l) => l.map(R)), rv: ph === 'rev' ? [queue[0].i, +Math.min(1, at / REPLAY).toFixed(3)] : null, dr }; },
     };
   },
 };

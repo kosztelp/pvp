@@ -78,8 +78,8 @@ addEventListener('keydown', (e) => kb(e, 1)); addEventListener('keyup', (e) => k
 const dc = $('#dc'), dx = dc.getContext('2d'); let lines = [], live = null, round = -1, dim = [200, 200];
 function setPad(p) {
   const same = pad?.kind === p.kind; pad = p; if (!same) { release(); lines = []; live = null; round = -1; } const drawKind = ['memo', 'wheel', 'strip'].includes(p.kind); $('#stick').hidden = !(p.kind === 'stick' || p.kind === 'lobby'); $('#draw').hidden = !drawKind; $('#wait').hidden = p.kind !== 'wait'; labels();
-  if (p.kind === 'memo') { if (p.round !== round) { round = p.round; lines = []; live = null; } if (!p.on) live = null; $('#dt').textContent = p.text; } if (p.kind === 'strip') { lines = p.lines; $('#dt').textContent = 'Vezesd a golyókat célba'; } if (p.kind === 'wheel') $('#dt').textContent = 'Rajzolj egy kereket, egy vonallal';
-  $('#draw').classList.toggle('lock', p.kind === 'memo' && !p.on); $('#draw .row').hidden = p.kind === 'wheel'; $('#pad').dataset.kind = p.kind; waitText(); if (drawKind) fit();
+  if (p.kind === 'memo') { if (p.round !== round) { round = p.round; lines = []; live = null; } if (!p.on) live = null; $('#dt').textContent = p.text; $('#dk').textContent = p.btn; } if (p.kind === 'strip') { lines = p.lines; $('#dt').textContent = 'Vezesd a golyókat célba'; } if (p.kind === 'wheel') $('#dt').textContent = 'Rajzolj egy kereket, egy vonallal';
+  $('#draw').classList.toggle('lock', p.kind === 'memo' && !p.on); const memo = p.kind === 'memo'; $('#dk').hidden = !memo || !p.btn; $('#du').hidden = $('#dx').hidden = memo && !p.on; $('#draw .row').hidden = p.kind === 'wheel' || (memo && !p.on && !p.btn); $('#pad').dataset.kind = p.kind; waitText(); if (drawKind) fit();
 }
 /** Négyzetes rajznál (kerék, emlékrajz) a 200x200-as egység középen van, a lap maradéka is rajzfelület. */
 let off = [0, 0];
@@ -109,10 +109,12 @@ function redraw() {
 }
 /** Ujj helye → játékegység. A kerék széle a legnagyobb körön megáll, de azon kívül is lehet rajzolni. */
 const at = (x, y) => { x = Math.max(0, Math.min(dim[0], x)) - off[0]; y = Math.max(0, Math.min(dim[1], y)) - off[1]; if (pad.kind === 'wheel') { const r = Math.hypot(x - 100, y - 100); if (r > 98) { x = 100 + ((x - 100) * 98) / r; y = 100 + ((y - 100) * 98) / r; } } return [Math.round(x * 10) / 10, Math.round(y * 10) / 10]; };
-const sendMemo = () => send({ m: 'draw', l: square(lines) });
+let sentLive = 0; // vonal közben is küldjük, hogy lejáratkor se vesszen el
+const sendMemo = (l = lines) => { sentLive = performance.now(); send({ m: 'draw', l: square(l) }); };
+$('#dk').onclick = () => { if (pad.on && !lines.length) { $('#dt').textContent = 'Előbb rajzolj valamit'; return; } send({ m: 'ok' }); };
 sketch(dc, { w: () => dim[0], h: () => dim[1],
   start(x, y) { if (pad.kind === 'memo') { if (!pad.on) return false; live = [0, 7, ...at(x, y)]; } else live = at(x, y); redraw(); },
-  move(x, y) { if (!live) return; const q = at(x, y); if (live.length < (strip() ? 238 : 700) && far(live, ...q, strip() ? 14 : 2.5)) { live.push(...q); redraw(); } },
+  move(x, y) { if (!live) return; const q = at(x, y); if (live.length < (strip() ? 238 : 700) && far(live, ...q, strip() ? 14 : 2.5)) { live.push(...q); redraw(); if (pad.kind === 'memo' && performance.now() - sentLive > 400) sendMemo([...lines, live]); } },
   end() { if (!live) return; const l = live; live = null; if (pad.kind === 'wheel') { if (l.length >= 6) { lines = [l]; send({ m: 'wheel', l }); } } else if (pad.kind === 'memo') { lines.push(l); sendMemo(); } else if (l.length >= 4) { lines = [...lines, l]; send({ m: 'line', l }); } redraw(); } });
 $('#du').onclick = () => { if (pad.kind === 'strip') return send({ m: 'undo' }); if (!pad.on) return; lines.pop(); sendMemo(); redraw(); };
 $('#dx').onclick = () => { if (pad.kind === 'strip') return send({ m: 'clear' }); if (!pad.on) return; lines = []; send({ m: 'draw', l: [] }); redraw(); };

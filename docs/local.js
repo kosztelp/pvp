@@ -47,6 +47,7 @@ export function makeLocal({ open, phase, changed, busy, next, onpad }) {
   function begin(p) { if (p.pad.kind === 'memo' && !p.pad.on) return; p.live = p.pad.kind === 'memo' ? [0, 7, ...pt(p)] : pt(p); }
   function extend(p) { if (!p.live) return; const q = pt(p), strip = p.pad.kind === 'strip'; if (p.live.length < (strip ? 238 : 700) && far(p.live, ...q, strip ? 14 : 2.5)) p.live.push(...q); }
   function finish(p) { const l = p.live; p.live = null; if (!l) return; const say = (m) => p.ws.send(JSON.stringify(m)); if (p.pad.kind === 'memo') { p.lines.push(l); say({ m: 'draw', l: p.lines }); } else if (p.pad.kind === 'wheel') { if (l.length >= 6) say({ m: 'wheel', l }); } else if (l.length >= 4) say({ m: 'line', l }); }
+  const ready = (p) => { if (p.pad.btn) { finish(p); p.ws.send(JSON.stringify({ m: 'ok' })); } };
   function undo(p) { if (p.live) { p.live = null; return; } if (p.pad.kind === 'strip') p.ws.send(JSON.stringify({ m: 'undo' })); else if (p.pad.kind === 'memo' && p.pad.on) { p.lines.pop(); p.ws.send(JSON.stringify({ m: 'draw', l: p.lines })); } }
 
   let last = performance.now();
@@ -55,7 +56,7 @@ export function makeLocal({ open, phase, changed, busy, next, onpad }) {
     const n = performance.now(), dt = Math.min(0.05, (n - last) / 1000); last = n; pads();
     for (const p of all.values()) {
       if (!p.pad || p.id === null) continue; const i = read(p);
-      if (DRAWS.includes(p.pad.kind)) { if (phase() !== 'play') { p.live = null; p.was = i.a; continue; } if (p.mouse) continue; const asp = p.pad.kind === 'strip' ? p.pad.H / p.pad.w : 1; p.cx = Math.max(0, Math.min(1, p.cx + i.x * dt * 0.6 * (p.pad.kind === 'strip' ? Math.min(3, asp) : 1))); p.cy = Math.max(0, Math.min(1, p.cy + i.y * dt * 0.6)); if (i.a && !p.was) begin(p); else if (i.a) extend(p); else if (p.was) finish(p); if (i.b && !p.wasB) undo(p); p.was = i.a; p.wasB = i.b; continue; }
+      if (DRAWS.includes(p.pad.kind)) { if (phase() !== 'play') { p.live = null; p.was = i.a; continue; } if (p.mouse) continue; const asp = p.pad.kind === 'strip' ? p.pad.H / p.pad.w : 1; p.cx = Math.max(0, Math.min(1, p.cx + i.x * dt * 0.6 * (p.pad.kind === 'strip' ? Math.min(3, asp) : 1))); p.cy = Math.max(0, Math.min(1, p.cy + i.y * dt * 0.6)); if (i.a && !p.was) begin(p); else if (i.a) extend(p); else if (p.was) finish(p); if (p.pad.kind === 'memo') { if (i.b && !p.wasB) p.hold = n; else if (i.b && p.hold && n - p.hold > 550) { p.hold = 0; ready(p); } else if (!i.b && p.wasB && p.hold) { p.hold = 0; undo(p); } } else if (i.b && !p.wasB) undo(p); p.was = i.a; p.wasB = i.b; continue; }
       p.was = i.a; p.wasB = i.b; const s = JSON.stringify({ m: 'in', x: Math.round(i.x * 50) / 50, y: Math.round(i.y * 50) / 50, a: i.a, b: i.b }); if (s !== p.sent || ((i.x || i.y || i.a || i.b) && n - p.at > 180)) { p.sent = s; p.at = n; p.ws.send(s); }
     }
     tapped.clear();
@@ -63,7 +64,7 @@ export function makeLocal({ open, phase, changed, busy, next, onpad }) {
   /** A rajzfelület és a kurzor a pályán. `area(p)` a játékos területét adja vissza. */
   function draw(ctx, area) {
     for (const p of all.values()) {
-      if (!p.pad || !DRAWS.includes(p.pad.kind)) continue; const r = area(p); if (!r) continue; const [uw, uh, ux] = p.pad.kind === 'strip' ? [p.pad.w, p.pad.H, p.pad.x] : [200, 200, 0], X = (v) => r.x + ((v - ux) / uw) * r.w, Y = (v) => r.y + (v / uh) * r.h;
+      if (!p.pad || !DRAWS.includes(p.pad.kind)) continue; if (p.pad.kind === 'memo' && !p.pad.on) continue; const r = area(p); if (!r) continue; const [uw, uh, ux] = p.pad.kind === 'strip' ? [p.pad.w, p.pad.H, p.pad.x] : [200, 200, 0], X = (v) => r.x + ((v - ux) / uw) * r.w, Y = (v) => r.y + (v / uh) * r.h;
       if (p.pad.kind === 'wheel') { ctx.fillStyle = 'rgba(7,9,13,.86)'; ctx.fillRect(r.x, r.y, r.w, r.h); ctx.strokeStyle = COLORS[p.c]; ctx.lineWidth = 3; ctx.strokeRect(r.x, r.y, r.w, r.h); ctx.strokeStyle = 'rgba(255,255,255,.16)'; ctx.lineWidth = 2; for (const q of [0.17, 0.33, 0.48]) { ctx.beginPath(); ctx.arc(r.x + r.w / 2, r.y + r.h / 2, r.w * q, 0, 7); ctx.stroke(); } ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(r.x + r.w / 2, r.y + r.h / 2, 5, 0, 7); ctx.fill(); }
       if (p.live) { const l = p.live, o = p.pad.kind === 'memo' ? 2 : 0; ctx.lineCap = ctx.lineJoin = 'round'; for (const [c, w] of p.pad.kind === 'strip' ? [[INK, 17], [COLORS[p.c], 9]] : [['#ffffff', 8]]) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); for (let i = o; i < l.length; i += 2) ctx[i > o ? 'lineTo' : 'moveTo'](X(l[i]), Y(l[i + 1])); ctx.stroke(); } }
       if (!p.mouse) { const x = r.x + p.cx * r.w, y = r.y + p.cy * r.h; ctx.beginPath(); ctx.arc(x, y, p.live ? 9 : 15, 0, 7); ctx.fillStyle = `${COLORS[p.c]}${p.live ? '' : '88'}`; ctx.fill(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.stroke(); }
@@ -72,7 +73,7 @@ export function makeLocal({ open, phase, changed, busy, next, onpad }) {
   /** Egér vagy ujj a pályán: annak a helyi játékosnak rajzol, akinek a területére esik. */
   function pointer(cv, toArena, area) {
     const held = new Map(); const put = (p, r, [x, y]) => { p.cx = Math.max(0, Math.min(1, (x - r.x) / r.w)); p.cy = Math.max(0, Math.min(1, (y - r.y) / r.h)); };
-    cv.addEventListener('pointerdown', (e) => { const q = toArena(e); for (const p of all.values()) { if (!p.pad || !DRAWS.includes(p.pad.kind) || p.mouse || phase() !== 'play') continue; const r = area(p); if (!r || q[0] < r.x || q[0] > r.x + r.w || q[1] < r.y || q[1] > r.y + r.h) continue; p.live = null; put(p, r, q); begin(p); if (!p.live) return; p.mouse = true; held.set(e.pointerId, p); cv.setPointerCapture(e.pointerId); e.preventDefault(); return; } });
+    cv.addEventListener('pointerdown', (e) => { const q = toArena(e); for (const p of all.values()) { if (!p.pad || !DRAWS.includes(p.pad.kind) || p.mouse || phase() !== 'play') continue; const r = area(p); if (r && p.pad.kind === 'memo' && q[0] >= r.x && q[0] <= r.x + r.w && q[1] > r.y + r.h + 4 && q[1] < r.y + r.h + 46) { ready(p); e.preventDefault(); return; } if (!r || q[0] < r.x || q[0] > r.x + r.w || q[1] < r.y || q[1] > r.y + r.h) continue; p.live = null; put(p, r, q); begin(p); if (!p.live) return; p.mouse = true; held.set(e.pointerId, p); cv.setPointerCapture(e.pointerId); e.preventDefault(); return; } });
     cv.addEventListener('pointermove', (e) => { const p = held.get(e.pointerId); if (!p) return; for (const c of e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e]) { const r = area(p); if (!r) break; put(p, r, toArena(c)); extend(p); } });
     const up = (e) => { const p = held.get(e.pointerId); if (!p) return; held.delete(e.pointerId); p.mouse = false; p.was = 0; if (p.pad && DRAWS.includes(p.pad.kind)) finish(p); else p.live = null; }; cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
   }
