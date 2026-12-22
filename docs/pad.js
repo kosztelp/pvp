@@ -79,22 +79,42 @@ const dc = $('#dc'), dx = dc.getContext('2d'); let lines = [], live = null, roun
 function setPad(p) {
   const same = pad?.kind === p.kind; pad = p; if (!same) { release(); lines = []; live = null; round = -1; } const drawKind = ['memo', 'wheel', 'strip'].includes(p.kind); $('#stick').hidden = !(p.kind === 'stick' || p.kind === 'lobby'); $('#draw').hidden = !drawKind; $('#wait').hidden = p.kind !== 'wait'; labels();
   if (p.kind === 'memo') { if (p.round !== round) { round = p.round; lines = []; live = null; } if (!p.on) live = null; $('#dt').textContent = p.text; } if (p.kind === 'strip') { lines = p.lines; $('#dt').textContent = 'Vezesd a golyókat célba'; } if (p.kind === 'wheel') $('#dt').textContent = 'Rajzolj egy kereket, egy vonallal';
-  $('#draw').classList.toggle('lock', p.kind === 'memo' && !p.on); $('#draw .row').hidden = p.kind === 'wheel'; waitText(); if (drawKind) fit();
+  $('#draw').classList.toggle('lock', p.kind === 'memo' && !p.on); $('#draw .row').hidden = p.kind === 'wheel'; $('#pad').dataset.kind = p.kind; waitText(); if (drawKind) fit();
 }
-function fit() { if ($('#draw').hidden) return; dim = pad.kind === 'strip' ? [pad.w, pad.H] : [200, 200]; const s = $('#draw'), aw = s.clientWidth - 12, ah = s.clientHeight - $('#dt').offsetHeight - ($('#draw .row').hidden ? 0 : 54) - 38, k = Math.min(aw / dim[0], ah / dim[1]), w = Math.max(60, dim[0] * k), h = Math.max(60, dim[1] * k); dc.style.width = `${w + 10}px`; dc.style.height = `${h + 10}px`; const d = Math.min(3, devicePixelRatio || 1); dc.width = Math.round(w * d); dc.height = Math.round(h * d); redraw(); }
-addEventListener('resize', fit);
+/** Négyzetes rajznál (kerék, emlékrajz) a 200x200-as egység középen van, a lap maradéka is rajzfelület. */
+let off = [0, 0];
+const strip = () => pad.kind === 'strip';
+/** Ami kilóg a négyzetből, azt arányosan beleigazítja: a játék csak az ábra formáját nézi. */
+function square(ls) {
+  let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (const l of ls) for (let i = 2; i < l.length; i += 2) { a = Math.min(a, l[i]); c = Math.max(c, l[i]); b = Math.min(b, l[i + 1]); d = Math.max(d, l[i + 1]); }
+  const k = Math.min(1, 188 / Math.max(c - a, d - b, 1)), mv = (lo, hi) => { const h = ((hi - lo) * k) / 2, m = (lo + hi) / 2; return Math.max(6 + h, Math.min(194 - h, m)) - m * k; }, x = mv(a, c), y = mv(b, d);
+  return ls.map((l) => l.map((v, i) => (i < 2 ? v : Math.round((v * k + (i % 2 ? y : x)) * 10) / 10)));
+}
+function fit() {
+  if ($('#draw').hidden || !pad) return; const s = $('#sheet'), aw = s.clientWidth - 6, ah = s.clientHeight - 6; if (aw < 20 || ah < 20) return; let w = aw, h = ah;
+  if (strip()) { dim = [pad.w, pad.H]; off = [-pad.x, 0]; const k = Math.min(aw / dim[0], ah / dim[1]) * 2.2; w = Math.min(aw, dim[0] * k); h = Math.min(ah, dim[1] * k); } // a sáv nyúlhat, hogy kitöltse a helyet
+  else { const k = Math.min(aw, ah) / 200; dim = [aw / k, ah / k]; off = [(dim[0] - 200) / 2, (dim[1] - 200) / 2]; if (pad.kind === 'memo' && lines.some((l) => l.some((v, i) => i > 1 && (v < -off[i % 2] || v > 200 + off[i % 2])))) lines = square(lines); }
+  dc.style.width = `${w + 6}px`; dc.style.height = `${h + 6}px`; const d = Math.min(3, devicePixelRatio || 1); dc.width = Math.round(w * d); dc.height = Math.round(h * d); redraw();
+}
+new ResizeObserver(fit).observe($('#sheet'));
 function redraw() {
-  const [w, h] = dim, c = dx; c.setTransform(dc.width / w, 0, 0, dc.height / h, 0, 0); c.clearRect(0, 0, w, h); const t = w / dc.clientWidth;
-  if (pad.kind === 'wheel') { c.strokeStyle = 'rgba(255,255,255,.18)'; c.lineWidth = 2; for (const r of [33, 66, 98]) { c.beginPath(); c.arc(100, 100, r, 0, 7); c.stroke(); } const l = live || lines.at(-1); if (l) strokeLines(c, [[0, 9, ...l]]); c.fillStyle = COLORS[color]; c.beginPath(); c.arc(100, 100, 6, 0, 7); c.fill(); }
+  const c = dx, d = dc.width / dc.clientWidth, sx = dc.width / dim[0], sy = dc.height / dim[1], px = () => c.setTransform(d, 0, 0, d, 0, 0), units = () => c.setTransform(sx, 0, 0, sy, off[0] * sx, off[1] * sy); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, dc.width, dc.height); units();
+  if (pad.kind === 'wheel') { c.strokeStyle = 'rgba(255,255,255,.18)'; c.lineWidth = 1.5; for (const r of [33, 66, 98]) { c.beginPath(); c.arc(100, 100, r, 0, 7); c.stroke(); } const l = live || lines.at(-1); if (l) strokeLines(c, [[0, 9, ...l]]); c.fillStyle = COLORS[color]; c.beginPath(); c.arc(100, 100, 6, 0, 7); c.fill(); }
   else if (pad.kind === 'memo') strokeLines(c, live ? [...lines, live] : lines);
-  else { c.save(); c.translate(-pad.x, 0); c.fillStyle = '#5b6b86'; for (const q of pad.walls) c.fillRect(...q); c.fillStyle = '#ffb91a'; c.fillRect(pad.goal[0], pad.goal[1], pad.goal[2], 100); c.fillStyle = '#eef0ea'; c.fillRect(pad.from[0] - 40, 0, 80, 46); c.fillStyle = '#0a0d13'; c.font = `700 ${16 * t}px Saira`; c.textAlign = 'center'; c.fillText('Cél', pad.goal[0] + 90, 860); c.lineCap = c.lineJoin = 'round'; c.strokeStyle = COLORS[color]; c.lineWidth = Math.max(12, 5 * t); for (const l of live ? [...lines, live] : lines) { c.beginPath(); for (let i = 0; i < l.length; i += 2) c[i ? 'lineTo' : 'moveTo'](l[i], l[i + 1]); c.stroke(); } c.restore(); }
+  else {
+    c.fillStyle = '#5b6b86'; for (const q of pad.walls) c.fillRect(...q); c.fillStyle = '#ffb91a'; c.fillRect(pad.goal[0], pad.goal[1], pad.goal[2], 100); c.fillStyle = '#eef0ea'; c.fillRect(pad.from[0] - 40, 0, 80, 46);
+    c.lineCap = c.lineJoin = 'round'; c.strokeStyle = COLORS[color]; c.lineWidth = 5; for (const l of live ? [...lines, live] : lines) { units(); c.beginPath(); for (let i = 0; i < l.length; i += 2) c[i ? 'lineTo' : 'moveTo'](l[i], l[i + 1]); px(); c.stroke(); }
+    px(); c.fillStyle = '#0a0d13'; c.font = '700 15px Saira'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('Cél', ((pad.goal[0] + pad.goal[2] / 2 + off[0]) * sx) / d, ((pad.goal[1] + 50) * sy) / d);
+  }
 }
-const X = () => (pad.kind === 'strip' ? pad.x : 0);
+/** Ujj helye → játékegység. A kerék széle a legnagyobb körön megáll, de azon kívül is lehet rajzolni. */
+const at = (x, y) => { x = Math.max(0, Math.min(dim[0], x)) - off[0]; y = Math.max(0, Math.min(dim[1], y)) - off[1]; if (pad.kind === 'wheel') { const r = Math.hypot(x - 100, y - 100); if (r > 98) { x = 100 + ((x - 100) * 98) / r; y = 100 + ((y - 100) * 98) / r; } } return [Math.round(x * 10) / 10, Math.round(y * 10) / 10]; };
+const sendMemo = () => send({ m: 'draw', l: square(lines) });
 sketch(dc, { w: () => dim[0], h: () => dim[1],
-  start(x, y) { if (pad.kind === 'memo') { if (!pad.on) return false; live = [0, 7, x, y]; } else live = [x + X(), y]; redraw(); },
-  move(x, y) { if (!live) return; x = Math.max(0, Math.min(dim[0], x)); y = Math.max(0, Math.min(dim[1], y)); if (live.length < (pad.kind === 'strip' ? 238 : 700) && far(live, x + X(), y, pad.kind === 'strip' ? 14 : 2.5)) { live.push(x + X(), y); redraw(); } },
-  end() { if (!live) return; const l = live; live = null; if (pad.kind === 'wheel') { if (l.length >= 6) { lines = [l]; send({ m: 'wheel', l }); } } else if (pad.kind === 'memo') { lines.push(l); send({ m: 'draw', l: lines }); } else if (l.length >= 4) { lines = [...lines, l]; send({ m: 'line', l }); } redraw(); } });
-$('#du').onclick = () => { if (pad.kind === 'strip') return send({ m: 'undo' }); if (!pad.on) return; lines.pop(); send({ m: 'draw', l: lines }); redraw(); };
+  start(x, y) { if (pad.kind === 'memo') { if (!pad.on) return false; live = [0, 7, ...at(x, y)]; } else live = at(x, y); redraw(); },
+  move(x, y) { if (!live) return; const q = at(x, y); if (live.length < (strip() ? 238 : 700) && far(live, ...q, strip() ? 14 : 2.5)) { live.push(...q); redraw(); } },
+  end() { if (!live) return; const l = live; live = null; if (pad.kind === 'wheel') { if (l.length >= 6) { lines = [l]; send({ m: 'wheel', l }); } } else if (pad.kind === 'memo') { lines.push(l); sendMemo(); } else if (l.length >= 4) { lines = [...lines, l]; send({ m: 'line', l }); } redraw(); } });
+$('#du').onclick = () => { if (pad.kind === 'strip') return send({ m: 'undo' }); if (!pad.on) return; lines.pop(); sendMemo(); redraw(); };
 $('#dx').onclick = () => { if (pad.kind === 'strip') return send({ m: 'clear' }); if (!pad.on) return; lines = []; send({ m: 'draw', l: [] }); redraw(); };
 document.addEventListener('contextmenu', (e) => e.preventDefault()); document.addEventListener('gesturestart', (e) => e.preventDefault());
 if (code) connect(); else enter();
