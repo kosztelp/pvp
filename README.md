@@ -47,6 +47,10 @@ Ezek szabadon keverhetők. A rajzos játékokban gépen egérrel, vagy a kurzort
 
 **Csavarok:** egyes menetekben meglepetésszabály jön: *Turbó* (gyorsabb tempó), *Áramszünet* (csak a játékosok fénye világít) vagy *Tükör* (fordított irányítás). A menüben kikapcsolható.
 
+## Teljes képernyő
+
+A **Teljes képernyő** gombbal vagy a **T** billentyűvel, menüben és menet közben is. A telefonos kontrolleren a fejlécben van a gombja. Ahol a böngésző nem támogatja (például iPhone-on), ott a gomb nem jelenik meg.
+
 ## A menü
 
 A listában az első csatlakozott játékos lépked (joystick, W/S vagy nyilak), és az A gombbal indít. Egérrel és görgővel is megy. A lista mögött élőben fut a kiválasztott mód bemutatója.

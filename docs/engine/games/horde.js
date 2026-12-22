@@ -28,7 +28,7 @@ export default {
           e.vx += (x * d.v - e.vx) * Math.min(1, 5 * dt); e.vy += (y * d.v - e.vy) * Math.min(1, 5 * dt); e.x += e.vx * dt; e.y += e.vy * dt; e.hit = Math.max(0, e.hit - dt);
           if (e.k === 'b' && Math.random() < dt * 0.4) { es.push({ ...e, i: id++, k: 'f', r: 22, hp: 1, x: e.x + 40, hit: 0 }); }
           if (dist(e, heart) < e.r + heart.r) { if (e.k === 'b') { heart.hp -= dt * 0.7; } else { e.hp = 0; heart.hp--; g.fx('boom', e.x, e.y); } if (heart.hp <= 0) return g.finish(false, `A ${wave}. hullámban kioltották a magot.`); }
-          for (const p of up()) if (!p.inv && dist(p, e) < p.r + e.r) { p.hp--; p.inv = 0.9; const [a, b] = unit(p.x - e.x, p.y - e.y); p.vx += a * 800; p.vy += b * 800; g.fx('hit', p.x, p.y, p.i); g.buzz(p, 150); if (p.hp <= 0) { p.down = 1; p.rev = 0; g.fx('boom', p.x, p.y, p.i); } }
+          for (const p of up()) if (!p.inv && dist(p, e) < p.r * 0.9 + e.r * 0.85) { p.hp--; p.inv = 0.9; const [a, b] = unit(p.x - e.x, p.y - e.y); p.vx += a * 800; p.vy += b * 800; g.fx('hit', p.x, p.y, p.i); g.buzz(p, 150); if (p.hp <= 0) { p.down = 1; p.rev = 0; g.fx('boom', p.x, p.y, p.i); } }
         }
         for (let i = 0; i < es.length; i++) for (let j = i + 1; j < es.length; j++) bump(es[i], es[j], 0, es[i].r, es[j].r);
         for (const b of bs) { b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt; for (const e of es) if (e.hp > 0 && dist(b, e) < b.r + e.r) { b.life = 0; e.hp--; e.hit = 0.1; if (e.k !== 'b') { e.vx += b.vx * 0.22; e.vy += b.vy * 0.22; } if (e.hp <= 0) { b.o.score++; kills++; g.fx('break', e.x, e.y, b.o.i); } else g.fx('tick', e.x, e.y); break; } }

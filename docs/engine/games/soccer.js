@@ -1,5 +1,5 @@
 import { moveTop, circleRect, bump, unit, clamp, dist, steer, R } from '../lib.js';
-const X0 = 110, X1 = 1490, Y0 = 90, Y1 = 850, GY0 = 340, GY1 = 600;
+const X0 = 110, X1 = 1490, Y0 = 90, Y1 = 850, GY0 = 340, GY1 = 600, POST = 8;
 export default {
   id: 'soccer', name: 'Aréna', cat: 'vs', kind: 'csapat', bg: '#0b2419', time: 100, even: true, teams: true,
   how: 'Két csapat, két kapu. Az utolsó fél percben bejön a második labda.',
@@ -30,8 +30,10 @@ export default {
           for (const p of g.P) bump(p, b, 0.7, 4, 1);
           const s = Math.hypot(b.vx, b.vy); if (s > 1300) { b.vx *= 1300 / s; b.vy *= 1300 / s; }
           if (b.y < Y0 + b.r) { b.y = Y0 + b.r; b.vy = Math.abs(b.vy) * 0.8; } if (b.y > Y1 - b.r) { b.y = Y1 - b.r; b.vy = -Math.abs(b.vy) * 0.8; }
+          for (const x of [X0, X1]) for (const y of [GY0, GY1]) { const v = bump(b, { x, y, vx: 0, vy: 0, r: POST }, 0.8, 1, 1e6); if (v > 200) g.fx('tick', x, y); }
+          if (b.x < X0 || b.x > X1) { const lo = GY0 + b.r, hi = GY1 - b.r; if (b.y > GY0 - POST && b.y < lo) { b.y = lo; b.vy = Math.abs(b.vy) * 0.4; } if (b.y < GY1 + POST && b.y > hi) { b.y = hi; b.vy = -Math.abs(b.vy) * 0.4; } }
           if (!inGoal(b)) { if (b.x < X0 + b.r) { b.x = X0 + b.r; b.vx = Math.abs(b.vx) * 0.8; } if (b.x > X1 - b.r) { b.x = X1 - b.r; b.vx = -Math.abs(b.vx) * 0.8; } }
-          else if (pause <= 0 && (b.x < X0 - 12 || b.x > X1 + 12)) { const t = b.x < 800 ? 1 : 0; goals[t]++; pause = 1.5; g.fx('goal', b.x, b.y, g.P.find((p) => p.team === t)?.i ?? -1); g.P.forEach((p) => { p.score = goals[p.team]; g.buzz(p, 200); }); }
+          else if (pause <= 0 && (b.x < X0 - b.r || b.x > X1 + b.r)) { const t = b.x < 800 ? 1 : 0; goals[t]++; pause = 1.5; g.fx('goal', b.x, b.y, g.P.find((p) => p.team === t)?.i ?? -1); g.P.forEach((p) => { p.score = goals[p.team]; g.buzz(p, 200); }); }
           b.x = clamp(b.x, 45, 1555);
         }
         if (balls.length > 1) bump(balls[0], balls[1], 0.9);

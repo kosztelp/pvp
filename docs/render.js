@@ -1,5 +1,6 @@
 // Arénák és figurák rajzolása. Alapelv: sötét terek, egyetlen fényforrás, a legfényesebb dolog mindig a játékos.
 import { drawArt, strokeLines, COLORS, mixHex } from './art.js';
+import { REACH, ARC } from './engine/games/brawl.js';
 export const INK = '#0a0d13', TAU = Math.PI * 2, BONE = '#eef0ea';
 const W = 1600, H = 900;
 let now = 0;
@@ -53,14 +54,14 @@ export function char(ctx, G, p, r, o = {}) {
   const k = r / 66, sp = Math.hypot(m.vx, m.vy);
   if (!o.still && sp > 130 && m.tr.length > 2) { ctx.lineCap = 'butt'; ctx.strokeStyle = col; for (let i = 1; i < m.tr.length; i++) { ctx.globalAlpha = (i / m.tr.length) * 0.32 * Math.min(1, sp / 700); ctx.lineWidth = r * 1.5 * (i / m.tr.length); ctx.beginPath(); ctx.moveTo(...m.tr[i - 1]); ctx.lineTo(...m.tr[i]); ctx.stroke(); } ctx.globalAlpha = 1; }
   if (!o.still) { if (o.side) glow(ctx, p.x, p.y + r * 0.95, r * 0.95, col, 0.45); else { ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.beginPath(); ctx.ellipse(p.x + 5, p.y + r * 0.85, r * 0.95, r * 0.42, 0, 0, TAU); ctx.fill(); } if (!o.day) glow(ctx, p.x, p.y, r * 2.4, col, 0.3); }
-  const lift = o.side || o.still ? 0 : Math.sin(now / 420 + p.i * 2) * 2.5 - 5;
+  const lift = o.side || o.still ? 0 : Math.sin(now / 420 + p.i * 2) * 1.5 - 2;
   ctx.save(); ctx.translate(p.x, p.y + lift); if (p.v && Math.floor(now / 80) % 2) ctx.globalAlpha *= 0.35; ctx.rotate((o.rot || 0) + (o.still ? 0 : Math.max(-0.3, Math.min(0.3, m.vx / 2200)))); const z = 240 * k; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(s, -120 * k, -124 * k, z, z); ctx.restore();
   if (!o.noName && !G.demo) text(ctx, w.name, p.x, Math.max(13, p.y - r * 1.25 - 15), 21);
 }
 const aim = (ctx, p, r, c) => { ctx.save(); ctx.translate(p.x, p.y - 4); ctx.rotate(p.a); poly(ctx, [[r + 12, -10], [r + 30, 0], [r + 12, 10]], { fill: c }); ctx.restore(); };
 const pips = (ctx, p, n, of, r, c) => { const w = 15; for (let i = 0; i < of; i++) { ctx.fillStyle = i < n ? c : 'rgba(255,255,255,.2)'; ctx.fillRect(p.x + (i - of / 2) * (w + 3) + 1, p.y + r * 1.2, w, 5); } };
 const byY = (a) => [...a].sort((p, q) => p.y - q.y);
-function shots(ctx, G, o) { for (const b of o) { glow(ctx, b.x, b.y, b.r * 4, G.col(b.c), 0.8); disc(ctx, b.x, b.y, b.r * 0.62, { fill: '#fff' }); } }
+function shots(ctx, G, o) { for (const b of o) { glow(ctx, b.x, b.y, b.r * 4, G.col(b.c), 0.8); disc(ctx, b.x, b.y, b.r, { fill: '#fff' }); } }
 const shieldRing = (ctx, p, r, c) => { for (let i = 0; i < 3; i++) poly(ctx, ngon(p.x, p.y - 4, r + i * 9, 6, now / 500 + i * 0.12), { stroke: rgba(c, 0.95 - i * 0.3), w: 4 - i }); };
 
 export const RENDER = {
@@ -80,18 +81,18 @@ export const RENDER = {
       for (const q of d.plats) { if (q.solid) { c.fillStyle = '#12070d'; c.fillRect(q.x, q.y, q.w, 260); for (let k = 0; k < 9; k++) { c.fillStyle = 'rgba(255,170,100,.07)'; c.fillRect(q.x + 50 + k * 105, q.y + 60, 55, 150); } } else { c.strokeStyle = '#12070d'; c.lineWidth = 3; c.beginPath(); c.moveTo(q.x + 20, q.y); c.lineTo(q.x + 20, -10); c.moveTo(q.x + q.w - 20, q.y); c.lineTo(q.x + q.w - 20, -10); c.stroke(); } c.fillStyle = '#1d0c14'; c.fillRect(q.x - 8, q.y, q.w + 16, q.solid ? 26 : 18); c.fillStyle = '#ffd08a'; c.fillRect(q.x - 8, q.y, q.w + 16, 4); }
     }, draw(ctx, G, s) {
       ctx.drawImage(this.c.canvas, 0, 0);
-      for (const p of s.p) if (!p.d) { if (p.k) { const [dx, dy] = [[p.f, 0], [0, -1], [0, 1]][p.k - 1], a = Math.atan2(dy, dx); ctx.strokeStyle = '#fff'; ctx.lineWidth = 12; ctx.lineCap = 'butt'; ctx.beginPath(); ctx.arc(p.x, p.y, 74, a - 0.75, a + 0.75); ctx.stroke(); glow(ctx, p.x + dx * 70, p.y + dy * 70, 80, G.col(p.i), 0.9); } char(ctx, G, p, 38, { side: 1, rot: p.st ? now / 80 : 0 }); if (!G.demo) text(ctx, `${p.dm}%`, p.x, p.y + 58, 25, { c: p.dm < 50 ? '#fff' : p.dm < 110 ? '#ffc766' : '#ff7a66' }); }
+      for (const p of s.p) if (!p.d) { if (p.k) { const [dx, dy] = [[p.af, 0], [0, -1], [0, 1]][p.k - 1], a = Math.atan2(dy, dx); ctx.strokeStyle = '#fff'; ctx.lineWidth = 12; ctx.lineCap = 'butt'; ctx.beginPath(); ctx.arc(p.x, p.y, REACH - 6, a - ARC, a + ARC); ctx.stroke(); glow(ctx, p.x + dx * 70, p.y + dy * 70, 80, G.col(p.i), 0.9); } char(ctx, G, p, 38, { side: 1, rot: p.st ? now / 80 : 0 }); if (!G.demo) text(ctx, `${p.dm}%`, p.x, p.y + 58, 25, { c: p.dm < 50 ? '#fff' : p.dm < 110 ? '#ffc766' : '#ff7a66' }); }
     },
   },
   shooter: { init(d) { this.w = d.walls; }, snap(s) { for (const [i, hp] of s.w) this.w[i][2] = hp; }, draw(ctx, G, s) {
     floor(ctx, '#11151b', '#39414d', '#ffffff', 0.05, 7); ctx.strokeStyle = 'rgba(255,185,26,.35)'; ctx.lineWidth = 3; ctx.strokeRect(14, 14, 1572, 872); disc(ctx, 800, 450, 120, { stroke: 'rgba(255,185,26,.22)', w: 3 });
-    for (const [x, y, hp] of this.w) if (hp > 0) { slab(ctx, x + 3, y + 3, 94, 80, 16, ['', '#6a4a44', '#666a70', '#7d8792'][hp], '#23282f', 'rgba(255,255,255,.45)'); ctx.strokeStyle = 'rgba(10,13,19,.35)'; ctx.lineWidth = 3; ctx.strokeRect(x + 14, y + 14, 72, 58); if (hp < 3) poly(ctx, [[x + 20, y + 8], [x + 46, y + 40], [x + 36, y + 54], [x + 58, y + 82]], { close: false, stroke: INK, w: 4 }); if (hp < 2) poly(ctx, [[x + 92, y + 22], [x + 46, y + 40], [x + 8, y + 64]], { close: false, stroke: INK, w: 4 }); }
+    for (const [x, y, hp] of this.w) if (hp > 0) { slab(ctx, x + 1, y + 1, 98, 82, 16, ['', '#6a4a44', '#666a70', '#7d8792'][hp], '#23282f', 'rgba(255,255,255,.45)'); ctx.strokeStyle = 'rgba(10,13,19,.35)'; ctx.lineWidth = 3; ctx.strokeRect(x + 14, y + 14, 72, 58); if (hp < 3) poly(ctx, [[x + 20, y + 8], [x + 46, y + 40], [x + 36, y + 54], [x + 58, y + 82]], { close: false, stroke: INK, w: 4 }); if (hp < 2) poly(ctx, [[x + 92, y + 22], [x + 46, y + 40], [x + 8, y + 64]], { close: false, stroke: INK, w: 4 }); }
     for (const [x, y, k] of s.it) { glow(ctx, x, y, 80, '#ffb91a', 0.5 + Math.sin(now / 200) * 0.15); poly(ctx, ngon(x, y, 32, 4, now / 900), { fill: INK, stroke: '#ffb91a', w: 4 }); text(ctx, k === 'tri' ? '×3' : 'XL', x, y + 1, 25, { o: null, c: '#ffb91a' }); }
     for (const p of byY(s.p)) if (!p.d) { aim(ctx, p, 38, G.col(p.i)); char(ctx, G, p, 35); pips(ctx, p, p.hp, 3, 40, G.col(p.i)); } shots(ctx, G, s.o);
   } },
   bomb: { init(d) { this.d = d; }, draw(ctx, G, s) {
     const hot = Math.max(0, ...s.bm.map((b) => b[1])), beat = Math.max(0, Math.sin(now / [420, 190, 75][hot])); floor(ctx, '#1a060b', '#5a1520', '#ff8a7a', 0.08, 5); if (s.bm.length) glow(ctx, 800, 450, 1000, '#ff2a1f', 0.1 + beat * 0.1 * (hot + 1));
-    for (const q of this.d.box) slab(ctx, q.x, q.y - 8, q.w, q.h - 14, 24, '#3c1218', '#14060a', '#ff7a66');
+    for (const q of this.d.box) slab(ctx, q.x, q.y, q.w, q.h - 20, 20, '#3c1218', '#14060a', '#ff7a66');
     for (const p of byY(s.p)) if (!p.d) { const b = s.bm.find((q) => q[0] === p.i); if (b) { const k = Math.max(0, Math.sin(now / [220, 110, 45][b[1]])); glow(ctx, p.x, p.y, 150 + k * 60, '#ff2a1f', 0.95); for (let i = 0; i < 3; i++) disc(ctx, p.x, p.y - 4, 56 + i * 14 + k * 8, { stroke: `rgba(255,${150 - i * 40},120,${0.95 - i * 0.3})`, w: 4 - i }); } char(ctx, G, p, 40); if (b) { const x = p.x, y = p.y - 84; poly(ctx, [[x - 13, y - 14], [x + 13, y - 14], [x, y + 9]], { fill: '#fff' }); } }
   } },
   race: { init(d) {
@@ -123,13 +124,13 @@ export const RENDER = {
     },
   },
   curve: { init(d, G) { this.c = layer(); this.g = layer(); for (const s of d.all) this.ln(s, G); }, ln([i, a, b, c, d], G) { for (const [x, w] of [[this.g, 34], [this.c, 9]]) { x.lineCap = 'round'; x.strokeStyle = G.col(i); x.lineWidth = w; x.beginPath(); x.moveTo(a, b); x.lineTo(c, d); x.stroke(); } }, snap(s, G) { if (s.cl) { this.c.clearRect(0, 0, W, H); this.g.clearRect(0, 0, W, H); } for (const l of s.n) this.ln(l, G); }, draw(ctx, G, s) {
-    floor(ctx, '#060914', '#16203f', '#8fa8ff', 0.09, 11); ctx.globalAlpha = 0.17; ctx.drawImage(this.g.canvas, 0, 0); ctx.globalAlpha = 1; ctx.drawImage(this.c.canvas, 0, 0); ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = 4; ctx.strokeRect(10, 10, 1580, 880); for (const p of s.p) if (!p.d) { char(ctx, G, p, p.j ? 34 : 23, { still: 1 }); if (p.jr) disc(ctx, p.x, p.y, 33, { stroke: rgba(G.col(p.i), 0.6), w: 2 }); }
+    floor(ctx, '#060914', '#16203f', '#8fa8ff', 0.09, 11); ctx.globalAlpha = 0.17; ctx.drawImage(this.g.canvas, 0, 0); ctx.globalAlpha = 1; ctx.drawImage(this.c.canvas, 0, 0); ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = 4; ctx.strokeRect(10, 10, 1580, 880); for (const p of s.p) if (!p.d) { { glow(ctx, p.x, p.y, 60, G.col(p.i), 0.8); char(ctx, G, p, p.j ? 24 : 14, { still: 1 }); } if (p.jr && !p.d) disc(ctx, p.x, p.y, 24, { stroke: rgba(G.col(p.i), 0.6), w: 2 }); }
   } },
   paint: { init(d, G) { const c = (this.c = layer()); floor(c, '#b9bdb8', '#dcdfd9', '#0a0d13', 0.09, 2); d.grid.forEach((v, i) => { if (v >= 0) { c.fillStyle = G.col(v); c.fillRect((i % 80) * 20, Math.floor(i / 80) * 20, 21, 21); } }); },
     snap(s, G) { const c = this.c; for (const [i, x, y, r] of s.sp) { c.fillStyle = mixHex(G.col(i), '#0a0d13', 0.08); c.beginPath(); if (r < 100) c.arc(x, y, r, 0, TAU); else for (let k = 0; k < 60; k++) { const a = (k / 60) * TAU, q = r * (k % 3 ? 0.95 : 1 + Math.abs(hash(k, x, y)) * 0.5); c.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } c.fill(); } }, draw(ctx, G, s) { ctx.drawImage(this.c.canvas, 0, 0); for (const p of byY(s.p)) { if (p.c) disc(ctx, p.x, p.y - 4, 55, { stroke: 'rgba(10,13,19,.65)', w: 3 }); char(ctx, G, p, 38, { day: 1, rot: p.st ? now / 90 : 0 }); } } },
   soccer: { init(d) { this.f = d.f; }, draw(ctx, G, s) {
     const [x0, x1, y0, y1, a, b] = this.f, L = 'rgba(238,240,234,.75)'; floor(ctx, '#06150e', '#1a5c3d', '#c8ffe2', 0.05, 6); for (let i = 0; i < 12; i += 2) { ctx.fillStyle = 'rgba(255,255,255,.025)'; ctx.fillRect(x0 + (i * (x1 - x0)) / 12, y0, (x1 - x0) / 12, y1 - y0); } for (const [x, y] of [[60, 30], [1540, 30], [60, 880], [1540, 880]]) glow(ctx, x, y, 420, '#e9ffd8', 0.22);
-    ctx.strokeStyle = L; ctx.lineWidth = 4; ctx.strokeRect(x0, y0, x1 - x0, y1 - y0); poly(ctx, [[800, y0], [800, y1]], { close: false, stroke: L, w: 4 }); disc(ctx, 800, 470, 110, { stroke: L, w: 4 }); for (const [x, c] of [[x0 - 80, '#ff4b3e'], [x1, '#3f8cff']]) { ctx.fillStyle = rgba(c, 0.25); ctx.fillRect(x, a, 80, b - a); ctx.strokeStyle = c; ctx.lineWidth = 5; ctx.strokeRect(x, a, 80, b - a); glow(ctx, x + 40, 470, 190, c, 0.4); }
+    ctx.strokeStyle = L; ctx.lineWidth = 4; ctx.strokeRect(x0, y0, x1 - x0, y1 - y0); poly(ctx, [[800, y0], [800, y1]], { close: false, stroke: L, w: 4 }); disc(ctx, 800, 470, 110, { stroke: L, w: 4 }); for (const [x, c] of [[x0 - 80, '#ff4b3e'], [x1, '#3f8cff']]) { ctx.fillStyle = rgba(c, 0.25); ctx.fillRect(x, a, 80, b - a); ctx.strokeStyle = c; ctx.lineWidth = 5; ctx.strokeRect(x, a, 80, b - a); glow(ctx, x + 40, 470, 190, c, 0.4); } for (const x of [x0, x1]) for (const y of [a, b]) disc(ctx, x, y, 8, { fill: BONE, stroke: INK, w: 2 });
     ctx.globalAlpha = 0.16; text(ctx, s.g[0], 455, 480, 420, { o: null }); text(ctx, s.g[1], 1145, 480, 420, { o: null }); ctx.globalAlpha = 1;
     for (const p of byY(s.p)) { disc(ctx, p.x, p.y + 10, 47, { stroke: p.tm ? '#3f8cff' : '#ff4b3e', w: 6 }); char(ctx, G, p, 38); } for (const q of s.o) { ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.beginPath(); ctx.ellipse(q.x + 6, q.y + 20, 24, 12, 0, 0, TAU); ctx.fill(); glow(ctx, q.x, q.y, 80, '#ffffff', 0.4); disc(ctx, q.x, q.y, q.r, { fill: BONE }); ctx.save(); ctx.beginPath(); ctx.arc(q.x, q.y, q.r, 0, TAU); ctx.clip(); for (let i = 0; i < 4; i++) disc(ctx, q.x + Math.sin(q.x / 30 + i * 1.6) * 18, q.y + Math.sin(q.y / 30 + i * 1.6) * 18, 7, { fill: '#39414d' }); ctx.restore(); }
   } },
@@ -160,7 +161,7 @@ export const RENDER = {
   } },
   marble: { area(s, i) { const w = W / s.p.length; return { x: i * w, y: 0, w, h: H }; }, init() { this.ln = {}; }, snap(s) { for (const [i, l] of s.ln) this.ln[i] = l; }, draw(ctx, G, s) {
     floor(ctx, '#0a1322', '#24406b', '#a8c8ff', 0.07, 10); const n = s.p.length, w = W / n; for (const p of s.p) { const g = ctx.createLinearGradient(0, H, 0, 300); g.addColorStop(0, rgba(G.col(p.i), 0.16)); g.addColorStop(1, rgba(G.col(p.i), 0)); ctx.fillStyle = g; ctx.fillRect(p.i * w, 0, w, H); if (p.i) { ctx.setLineDash([4, 14]); poly(ctx, [[p.i * w, 0], [p.i * w, H]], { close: false, stroke: 'rgba(255,255,255,.35)', w: 3 }); ctx.setLineDash([]); } }
-    for (const [x, y, a, b] of s.W) { ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.fillRect(x + 9, y + 9, a, b); ctx.fillStyle = '#070b13'; ctx.fillRect(x, y, a, b); ctx.strokeStyle = '#8fa3c4'; ctx.lineWidth = 3; ctx.strokeRect(x, y - 5, a, b + 10); }
+    for (const [x, y, a, b] of s.W) { ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.fillRect(x + 9, y + 9, a, b); ctx.fillStyle = '#070b13'; ctx.fillRect(x, y, a, b); ctx.strokeStyle = '#8fa3c4'; ctx.lineWidth = 3; ctx.strokeRect(x + 1.5, y + 1.5, a - 3, b - 3); }
     for (const p of s.p) for (const l of this.ln[p.i] || []) { ctx.lineCap = ctx.lineJoin = 'round'; for (const [c, lw] of [[rgba(G.col(p.i), 0.22), 26], [G.col(p.i), 10], ['rgba(255,255,255,.7)', 2.5]]) { ctx.strokeStyle = c; ctx.lineWidth = lw; ctx.beginPath(); for (let i = 0; i < l.length; i += 2) ctx[i ? 'lineTo' : 'moveTo'](l[i], l[i + 1]); ctx.stroke(); } }
     const [gx, gy, gw] = s.G; glow(ctx, gx + gw / 2, gy + 40, 240, '#ffb91a', 0.5); ctx.fillStyle = 'rgba(7,11,19,.85)'; ctx.fillRect(gx, gy, gw, 100); poly(ctx, [[gx, gy], [gx, 898], [gx + gw, 898], [gx + gw, gy]], { close: false, stroke: '#ffb91a', w: 5 }); if (!G.demo) text(ctx, `${s.got}/${s.need}`, gx + gw / 2, gy + 52, 58, { o: null }); ctx.fillStyle = '#070b13'; ctx.fillRect(s.F[0] - 36, 0, 72, 34); ctx.fillStyle = BONE; ctx.fillRect(s.F[0] - 36, 32, 72, 4);
     for (const b of s.o) { const g = ctx.createRadialGradient(b.x - 5, b.y - 6, 1, b.x, b.y, 16); g.addColorStop(0, '#ffffff'); g.addColorStop(0.4, '#b7c3d2'); g.addColorStop(1, '#4a5668'); disc(ctx, b.x, b.y, 15, { fill: g }); }

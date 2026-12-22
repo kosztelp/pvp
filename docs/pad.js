@@ -97,3 +97,4 @@ $('#dx').onclick = () => { if (pad.kind === 'strip') return send({ m: 'clear' })
 document.addEventListener('contextmenu', (e) => e.preventDefault()); document.addEventListener('gesturestart', (e) => e.preventDefault());
 if (code) connect(); else enter();
 const awake = () => { if (document.visibilityState === 'visible') navigator.wakeLock?.request('screen').catch(() => {}); }; addEventListener('pointerdown', awake, { once: true }); document.addEventListener('visibilitychange', awake);
+$('#full').hidden = !document.fullscreenEnabled; $('#full').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen({ navigationUI: 'hide' })).catch(() => {});

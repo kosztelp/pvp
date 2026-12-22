@@ -1,4 +1,4 @@
-import { moveTop, keepIn, circleRect, bump, unit, rand, pick, nearest, dist, angDiff, steer, R } from '../lib.js';
+import { moveTop, keepIn, circleRect, segDist, bump, unit, rand, pick, nearest, dist, angDiff, steer, R } from '../lib.js';
 const C = 100;
 const MAPS = [
   ['................', '..##........##..', '..#..........#..', '......#..#......', '....#..##..#....', '......#..#......', '..#..........#..', '..##........##..', '................'],
@@ -31,19 +31,19 @@ export default {
             let a = p.dir; // enyhe célzássegéd
             const e = g.P.filter((q) => q !== p && !(q.dead > 0)).map((q) => angDiff(a, Math.atan2(q.y - p.y, q.x - p.x))).sort((x, y) => Math.abs(x) - Math.abs(y))[0];
             if (e !== undefined && Math.abs(e) < 0.3) a += e * 0.75;
-            for (const o of p.tri ? [-0.22, 0, 0.22] : [0]) bullets.push({ i: id++, o: p, x: p.x + Math.cos(a + o) * 40, y: p.y + Math.sin(a + o) * 40, vx: Math.cos(a + o) * 850, vy: Math.sin(a + o) * 850, r: p.big ? 24 : 12, n: 1, life: 1.6 });
+            for (const o of p.tri ? [-0.22, 0, 0.22] : [0]) bullets.push({ i: id++, o: p, x: p.x + Math.cos(a + o) * 40, y: p.y + Math.sin(a + o) * 40, vx: Math.cos(a + o) * 850, vy: Math.sin(a + o) * 850, r: p.big ? 20 : 9, n: 1, life: 1.6 });
             p.cd = 0.3; g.fx('shot', p.x, p.y, p.i);
           }
-          for (const it of items) if (dist(p, it) < 62) { it.gone = 1; p[it.k] = 7; g.fx('pick', it.x, it.y, p.i); }
+          for (const it of items) if (dist(p, it) < p.r + 30) { it.gone = 1; p[it.k] = 7; g.fx('pick', it.x, it.y, p.i); }
         }
         for (let i = 0; i < g.P.length; i++) for (let j = i + 1; j < g.P.length; j++) if (!(g.P[i].dead > 0) && !(g.P[j].dead > 0)) bump(g.P[i], g.P[j], 0.2);
         for (const b of bullets) {
-          b.life -= dt; b.x += b.vx * dt; b.y += b.vy * dt;
+          b.life -= dt; const px = b.x, py = b.y; b.x += b.vx * dt; b.y += b.vy * dt;
           if (b.x < b.r || b.x > 1600 - b.r) { b.vx *= -1; b.n--; } if (b.y < b.r || b.y > 900 - b.r) { b.vy *= -1; b.n--; }
-          for (const w of live) if (w.hp > 0 && circleRect(b, w, 1)) { w.hp -= b.r > 20 ? 3 : 1; b.n--; w.ch = 1; g.fx(w.hp > 0 ? 'tick' : 'break', w.x + 50, w.y + 50); break; }
+          for (const w of live) if (w.hp > 0 && circleRect(b, w, 1)) { w.hp -= b.r > 15 ? 3 : 1; b.n--; w.ch = 1; g.fx(w.hp > 0 ? 'tick' : 'break', w.x + 50, w.y + 50); break; }
           for (const p of g.P) {
-            if (p === b.o || p.dead > 0 || p.inv || dist(p, b) > p.r + b.r) continue;
-            b.life = 0; p.hp -= b.r > 20 ? 2 : 1; p.vx += b.vx * 0.5; p.vy += b.vy * 0.5; g.buzz(p, 80);
+            if (p === b.o || p.dead > 0 || p.inv || segDist(p.x, p.y, [px, py, b.x, b.y]) > p.r + b.r) continue;
+            b.life = 0; p.hp -= b.r > 15 ? 2 : 1; p.vx += b.vx * 0.5; p.vy += b.vy * 0.5; g.buzz(p, 80);
             if (p.hp <= 0) { p.dead = 1.6; b.o.score++; g.fx('boom', p.x, p.y, p.i); } else g.fx('hit', p.x, p.y, b.o.i);
             break;
           }

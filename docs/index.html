@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="./screen.css">
 </head>
 <body>
+<canvas id="amb" width="48" height="27" aria-hidden="true"></canvas>
 <div id="view"><div id="stage">
   <canvas id="cv"></canvas>
   <section id="lobby" hidden>
@@ -22,7 +23,7 @@
       <p><span id="jt">Telefonos csatlakozás előkészítése…</span> <b id="url"></b></p>
     </aside>
     <div id="tools">
-      <button data-c="bot+">Új bot</button><button data-c="bot-">Bot el</button><button id="tw" data-c="twists" title="Meglepetésszabályok egyes menetekben">Csavarok</button><button id="other">Másik szoba</button><button id="full">Teljes képernyő</button>
+      <button data-c="bot+">Új bot</button><button data-c="bot-">Bot el</button><button id="tw" data-c="twists" title="Meglepetésszabályok egyes menetekben">Csavarok</button><button id="other">Másik szoba</button>
     </div>
     <div id="squad" aria-label="Játékosok"></div>
     <p id="hint" role="status"></p>
@@ -31,6 +32,7 @@
   <section id="intro" hidden><div class="n"></div><h2></h2><p class="how"></p><p class="ctl"></p><p class="twist"></p></section>
   <section id="result" hidden></section>
   <button id="quit" hidden>Kilépés</button>
+  <button id="full" title="Billentyű: T">Teljes képernyő</button>
   <button id="snd" aria-pressed="false">Hang be</button>
   <p id="net" role="alert" hidden>Megszakadt a kapcsolat, újracsatlakozás…</p>
 </div></div>

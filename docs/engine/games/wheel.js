@@ -1,5 +1,5 @@
 import { clamp, rand, shuffle, R, TAU } from '../lib.js';
-const MAXR = 62, G = 1300, SUB = 4;
+const MAXR = 62, G = 1300, SUB = 4, TH = 6, NARROW = 31;
 function track() {
   const pts = [[-600, 500], [-600, 700], [0, 700]], ceil = [], marks = []; let x = 0, y = 700;
   const to = (dx, dy = 0) => { x += dx; y += dy; pts.push([x, y]); }, flat = (l) => to(l);
@@ -42,9 +42,9 @@ export default {
     const setWheel = (p, l) => {
       const v = makeWheel(l); if (!v) return false;
       let r = Math.max(...v.map((q) => Math.hypot(...q)));
-      const c = T.ceil.find((c) => p.x > c[0] - r && p.x < c[1] + r); if (c && r > 37) { for (const q of v) { q[0] *= 37 / r; q[1] *= 37 / r; } r = 37; }
+      const c = T.ceil.find((c) => p.x > c[0] - r && p.x < c[1] + r); if (c && r > NARROW) { for (const q of v) { q[0] *= NARROW / r; q[1] *= NARROW / r; } r = NARROW; }
       p.wh = v; p.rad = r; p.inert = 0.5 * Math.max(22, r) ** 2; let top = Infinity; for (let d = -r; d <= r; d += 6) top = Math.min(top, ground(p.x + d));
-      p.y = Math.min(p.y, top - r - 2); p.vy = Math.min(0, p.vy); p.stuck = 0; ch.add(p.i); g.fx('pick', -999, 0, p.i); return true;
+      p.y = Math.min(p.y, top - r - TH - 2); p.vy = Math.min(0, p.vy); p.stuck = 0; ch.add(p.i); g.fx('pick', -999, 0, p.i); return true;
     };
     g.P.forEach((p) => { p.x = 100; p.y = 600; p.ang = 0; p.w = 0; p.rad = 0; p.wh = null; p.stuck = 0; p.far = 0; p.place = 0; p.botIn = rand(0.8, 2.5); });
     const contact = (p, v, nx, ny, pen, dt) => {
@@ -60,12 +60,12 @@ export default {
       const c = Math.cos(p.ang), s = Math.sin(p.ang);
       for (const q of p.wh) {
         const v = [q[0] * c - q[1] * s, q[0] * s + q[1] * c], x = p.x + v[0], y = p.y + v[1];
-        if (y > ground(x)) {
+        const gy = ground(x); if (y + TH * 2.5 > gy) {
           let bd = 1e9, bx = 0, by = -1; const i0 = seg(x);
           for (let i = Math.max(0, i0 - 3); i <= Math.min(P.length - 2, i0 + 3); i++) { const [ax, ay] = P[i], ex = P[i + 1][0] - ax, ey = P[i + 1][1] - ay, t = clamp(((x - ax) * ex + (y - ay) * ey) / (ex * ex + ey * ey), 0, 1), dx = ax + ex * t - x, dy = ay + ey * t - y, d = Math.hypot(dx, dy); if (d < bd) { bd = d; bx = dx; by = dy; } }
-          if (bd > 1e-6) contact(p, v, bx / bd, by / bd, bd, dt);
+          const under = y > gy, k = under ? 1 : -1; if (bd > 1e-6 && (under || bd < TH)) contact(p, v, (k * bx) / bd, (k * by) / bd, under ? bd + TH : TH - bd, dt);
         }
-        for (const k of T.ceil) if (x > k[0] && x < k[1] && y < k[2] && y > k[3]) { const a = x - k[0], b = k[2] - y; if (a < b && a < 40) contact(p, v, -1, 0, a, dt); else contact(p, v, 0, 1, b, dt); }
+        for (const k of T.ceil) if (x > k[0] && x < k[1] && y - TH < k[2] && y > k[3]) { const a = x - k[0], b = k[2] - y + TH; if (a < b && a < 40) contact(p, v, -1, 0, a, dt); else contact(p, v, 0, 1, b, dt); }
       }
       p.x += p.px * 0.4; p.y += p.py * 0.4; const sp = Math.hypot(p.vx, p.vy); if (sp > 900) { p.vx *= 900 / sp; p.vy *= 900 / sp; }
       p.w = clamp(p.w, -25, 25); if (p.x < -540) { p.x = -540; p.vx = 0; }

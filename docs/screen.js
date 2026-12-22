@@ -10,15 +10,17 @@ import { makeLocal } from './local.js';
 import { makeEditor } from './editor.js';
 
 const $ = (s) => document.querySelector(s), el = (t, c, s) => { const e = document.createElement(t); if (c) e.className = c; if (s !== undefined) e.textContent = s; return e; };
+const phoneScreen = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600;
+const amb = $('#amb').getContext('2d'); let ambN = 0;
 const cv = $('#cv'), ctx = cv.getContext('2d'), stage = $('#stage');
 let ws, st = null, games = [], ids = [], R = null, gameId = '', prev = null, cur = null, at = 0, parts = [], shake = 0, scale = 1, shown = 0;
 const gameNow = () => (gameId === 'lobby' ? demo?.id : gameId);
 const G = { get demo() { return gameId === 'lobby'; }, who: (i) => (gameId === 'lobby' ? CAST[i] : st?.players.find((p) => p.id === ids[i])), col: (i) => COLORS[G.who(i)?.c ?? 0] };
 
+/** A színpad magassága kötött, a szélessége kitölti a képernyőt; a pálya középen marad. */
 function resize() {
-  const w = $('#view').clientWidth, h = $('#view').clientHeight; scale = Math.min(w / 1600, h / 980); const ox = (w - 1600 * scale) / 2, oy = (h - 980 * scale) / 2;
-  stage.style.transform = `translate(${ox}px,${oy}px) scale(${scale})`; const d = Math.min(2, devicePixelRatio || 1); cv.width = Math.round(1600 * scale * d); cv.height = Math.round(900 * scale * d);
- 
+  const w = $('#view').clientWidth, h = $('#view').clientHeight; scale = Math.min(w / 1600, h / 980); const sw = Math.max(1600, w / scale), oy = (h - 980 * scale) / 2;
+  stage.style.width = `${sw}px`; stage.style.setProperty('--cover', Math.max(980 / 900, sw / 1600)); stage.style.transform = `translate(0,${oy}px) scale(${scale})`; const d = Math.min(2, devicePixelRatio || 1); cv.width = Math.round(1600 * scale * d); cv.height = Math.round(900 * scale * d);
 }
 addEventListener('resize', resize); resize();
 
@@ -148,7 +150,7 @@ let last = performance.now();
 function loop(t) {
   requestAnimationFrame(loop); const dt = Math.max(0, Math.min(0.05, (t - last) / 1000)); last = t; const z = cv.width / 1600; ctx.setTransform(z, 0, 0, z, 0, 0); ctx.fillStyle = '#07090d'; ctx.fillRect(0, 0, 1600, 900); if (st) local.update(); if (gameId === 'lobby') runDemo(dt); if (!cur || !R || !st) return; beginFrame(t);
   if (shake > 0.5) { ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake); shake *= Math.exp(-dt * 9); } if (kick > 0.001) { const k = 1 + kick; ctx.translate(800, 450); ctx.scale(k, k); ctx.translate(-800, -450); kick *= Math.exp(-dt * 6); }
-  ctx.save(); try { const s = blend(); R.draw(ctx, G, s); if (st.phase === 'play' && st.twist?.[0] === 'dark') blackout(ctx, s); if (st.phase === 'play') local.draw(ctx, area); } catch (e) { if (!shown++) console.error(e); } ctx.restore(); drawParts(dt);
+  ctx.save(); try { const s = blend(); R.draw(ctx, G, s); if (st.phase === 'play' && st.twist?.[0] === 'dark') blackout(ctx, s); if (st.phase === 'play') local.draw(ctx, area); } catch (e) { if (!shown++) console.error(e); } ctx.restore(); drawParts(dt); if (++ambN % 4 === 0) amb.drawImage(cv, 0, 0, 48, 27); // a pálya színe kitölti a széleket
   if (st.phase === 'intro') { const n = Math.max(1, Math.ceil(6 - (performance.now() - introAt) / 1000)); if (n !== lastN) { lastN = n; $('#intro .n').textContent = n; $('#intro').classList.toggle('out', n <= 1); if (n <= 3) sfx('count'); } }
 }
 
@@ -158,12 +160,16 @@ $('#start').onclick = launch; let wheelAt = 0; $('#lobby').addEventListener('whe
 const setSound = (on) => { $('#snd').textContent = on ? 'Hang ki' : 'Hang be'; $('#snd').setAttribute('aria-pressed', on); };
 $('#snd').onclick = async () => { const on = await toggleSound(); setSound(on); try { localStorage.setItem('fl-snd', on ? '1' : '0'); } catch { /* privát mód */ } };
 const wake = async (e) => { removeEventListener('keydown', wake); removeEventListener('pointerup', wake); let off = false; try { off = localStorage.getItem('fl-snd') === '0'; } catch { /* privát mód */ } if (!off && !e.target.closest?.('#snd') && !soundOn()) setSound(await toggleSound()); }; addEventListener('keydown', wake); addEventListener('pointerup', wake);
-$('#full').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.().catch(() => {}));
+const fsOn = () => document.fullscreenElement || document.webkitFullscreenElement, root = document.documentElement;
+async function setFull(on = !fsOn()) { try { if (on) await (root.requestFullscreen?.({ navigationUI: 'hide' }) ?? root.webkitRequestFullscreen?.()); else await (document.exitFullscreen?.() ?? document.webkitExitFullscreen?.()); if (on && phoneScreen) await screen.orientation?.lock?.('landscape'); } catch { /* a böngésző nem engedi */ } }
+$('#full').hidden = !(document.fullscreenEnabled || document.webkitFullscreenEnabled); $('#full').onclick = () => setFull();
+for (const v of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(v, () => { $('#full').textContent = fsOn() ? 'Kilépés a teljes képernyőből' : 'Teljes képernyő'; resize(); });
+let idleT; const awake = () => { document.body.classList.remove('idle'); clearTimeout(idleT); idleT = setTimeout(() => document.body.classList.toggle('idle', !!fsOn()), 2500); }; addEventListener('pointermove', awake); addEventListener('pointerdown', awake);
 $('#other').onclick = () => { if (guest) { location.href = location.pathname; return; } $('#rc').value = ''; $('#dlg').showModal(); };
 $('#dlg').addEventListener('close', () => { const c = cleanCode($('#rc').value); if ($('#dlg').returnValue === 'ok' && c.length === 4) location.href = `?szoba=${c}`; });
 $('#quit').onclick = () => cmd('quit');
 addEventListener('click', (e) => { if (e.detail) document.activeElement?.closest?.('#stage button')?.blur(); });
-addEventListener('keydown', (e) => { if (st?.phase === 'lobby' && !e.repeat && !document.querySelector('dialog[open]') && !/INPUT/.test(e.target.tagName)) { const d = { ArrowUp: ['kb2', -1], ArrowDown: ['kb2', 1], KeyW: ['kb1', -1], KeyS: ['kb1', 1] }[e.code]; if (d && !local.all.has(d[0])) nav(d[1]); } if (e.key === 'Escape' && !document.fullscreenElement && st?.phase !== 'lobby' && !document.querySelector('dialog[open]')) cmd('quit'); });
+addEventListener('keydown', (e) => { if (st?.phase === 'lobby' && !e.repeat && !document.querySelector('dialog[open]') && !/INPUT/.test(e.target.tagName)) { const d = { ArrowUp: ['kb2', -1], ArrowDown: ['kb2', 1], KeyW: ['kb1', -1], KeyS: ['kb1', 1] }[e.code]; if (d && !local.all.has(d[0])) nav(d[1]); } if (e.code === 'KeyT' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !/INPUT/.test(e.target.tagName)) setFull(); if (e.key === 'Escape' && !fsOn() && st?.phase !== 'lobby' && !document.querySelector('dialog[open]')) cmd('quit'); });
 
 // --- játékosok ezen az eszközön ---
 const area = (p) => { const i = ids.indexOf(p.id); return i < 0 || !cur ? null : R?.area?.(cur, i) ?? null; };
@@ -196,6 +202,6 @@ function touchUi() {
   for (const [q, n] of [['#ta', 'a'], ['#tb', 'b']]) { const e = $(q); e.addEventListener('pointerdown', (v) => { e.setPointerCapture(v.pointerId); t[n] = 1; e.classList.add('on'); v.preventDefault(); }); for (const v of ['pointerup', 'pointercancel', 'lostpointercapture']) e.addEventListener(v, () => { t[n] = 0; e.classList.remove('on'); }); }
 }
 addEventListener('contextmenu', (e) => { if (e.target.closest?.('#touch, #cv')) e.preventDefault(); });
-$('#phone button').onclick = () => { $('#phone').hidden = true; document.documentElement.requestFullscreen?.().catch(() => {}); boot(); };
-if (matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600 && !guest) $('#phone').hidden = false; else boot();
+$('#phone button').onclick = () => { $('#phone').hidden = true; setFull(true); boot(); };
+if (phoneScreen && !guest) $('#phone').hidden = false; else boot();
 requestAnimationFrame(loop);

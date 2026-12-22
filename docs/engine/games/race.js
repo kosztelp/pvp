@@ -1,4 +1,4 @@
-import { angDiff, clamp, bump, pick, dist, R } from '../lib.js';
+import { angDiff, clamp, bumpCaps, segDist, spine, pick, R } from '../lib.js';
 const TRACKS = [
   [[180, 450], [240, 180], [560, 130], [760, 300], [980, 330], [1120, 150], [1400, 170], [1450, 450], [1380, 740], [1080, 760], [940, 600], [680, 580], [540, 750], [260, 740]],
   [[800, 130], [1330, 120], [1470, 290], [1270, 450], [1460, 620], [1330, 780], [900, 770], [770, 560], [600, 480], [440, 640], [260, 760], [120, 610], [190, 400], [130, 220], [330, 110]],
@@ -22,7 +22,7 @@ export default {
     const at = (i) => line[((i % N) + N) % N];
     g.P.forEach((p, i) => {
       const k = -8 - 7 * Math.floor(i / 2), a = at(k), b = at(k + 1), h = Math.atan2(b[1] - a[1], b[0] - a[0]), s = i % 2 ? 30 : -30;
-      Object.assign(p, { r: 26, x: a[0] - Math.sin(h) * s, y: a[1] + Math.cos(h) * s, h, idx: ((k % N) + N) % N, prog: k, sp: 0, nit: 1, bc: 0, slip: 0, place: 0 });
+      Object.assign(p, { r: 18, len: 24, x: a[0] - Math.sin(h) * s, y: a[1] + Math.cos(h) * s, h, idx: ((k % N) + N) % N, prog: k, sp: 0, nit: 1, bc: 0, slip: 0, place: 0 });
     });
     return {
       init: () => ({ line: line.map((q) => q.map(R)), hw: HW }),
@@ -39,15 +39,15 @@ export default {
           if (off) max *= 0.42; if (p.slip) p.h += dt * 9;
           p.sp += (mag * max - p.sp) * Math.min(1, dt * (mag * max < p.sp ? (off ? 6 : 2.2) : 2));
           const g2 = p.slip ? 1 : 7; p.vx += (Math.cos(p.h) * p.sp - p.vx) * Math.min(1, g2 * dt); p.vy += (Math.sin(p.h) * p.sp - p.vy) * Math.min(1, g2 * dt);
-          p.x = clamp(p.x + p.vx * dt, 24, 1576); p.y = clamp(p.y + p.vy * dt, 24, 876);
+          p.x = clamp(p.x + p.vx * dt, 42, 1558); p.y = clamp(p.y + p.vy * dt, 42, 858);
           if (Math.hypot(at(p.idx)[0] - p.x, at(p.idx)[1] - p.y) > 230) { const q = at(p.idx), q2 = at(p.idx + 2); p.x = q[0]; p.y = q[1]; p.sp = 0; p.vx = p.vy = 0; p.h = Math.atan2(q2[1] - q[1], q2[0] - q[0]); }
-          if (p.hit.b && !p.bc && !p.place) { p.bc = 5; blots.push({ x: p.x - Math.cos(p.h) * 60, y: p.y - Math.sin(p.h) * 60, t: 12, c: p.i }); g.fx('splat', p.x, p.y, p.i); }
-          for (const b of blots) if (!p.slip && dist(p, b) < 44 && b.t < 11.8) { p.slip = 0.8; b.t = 0; g.fx('slip', p.x, p.y, p.i); g.buzz(p, 200); }
+          if (p.hit.b && !p.bc && !p.place) { p.bc = 5; blots.push({ x: p.x - Math.cos(p.h) * 80, y: p.y - Math.sin(p.h) * 80, t: 12, c: p.i }); g.fx('splat', p.x, p.y, p.i); }
+          for (const b of blots) if (!p.slip && segDist(b.x, b.y, spine(p)) < 28 + p.r * 0.5 && b.t < 11.8) { p.slip = 0.8; b.t = 0; g.fx('slip', p.x, p.y, p.i); g.buzz(p, 200); }
           const lap = Math.floor(p.prog / N); if (lap > (p.lap ?? 0) && !p.place) { p.lap = lap; if (lap < LAPS) g.fx('lap', p.x, p.y, p.i); }
           if (!p.place && p.prog >= LAPS * N) { p.place = ++fin; g.fx('goal', p.x, p.y, p.i); if (fin === 1) endAt = g.t + 18; }
           p.score = p.place ? 1e6 - p.place : R(p.prog); p.label = p.place ? `${p.place}. hely` : `${clamp((p.lap ?? 0) + 1, 1, LAPS)}/${LAPS}. kör`;
         }
-        for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) if (bump(g.P[i], g.P[j], 0.6) > 150) g.fx('hit', g.P[i].x, g.P[i].y, i);
+        for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) { const a = g.P[i], b = g.P[j], c = bumpCaps(a, b); if (!c) continue; for (const [p, k] of [[a, -1], [b, 1]]) { const turn = ((c.x - p.x) * c.ny - (c.y - p.y) * c.nx) * k * c.v * 0.00001; p.h += clamp(turn, -0.12, 0.12); p.sp = Math.min(p.sp, Math.max(0, p.vx * Math.cos(p.h) + p.vy * Math.sin(p.h)) + 60); } if (c.v > 90) { g.fx('hit', c.x, c.y, i); g.buzz(a, 40); g.buzz(b, 40); } }
         for (const b of blots) b.t -= dt; blots = blots.filter((b) => b.t > 0);
         const hum = g.P.filter((p) => !p.bot);
         if (fin === n || g.t > endAt || (hum.length && hum.every((p) => p.place) && fin >= Math.min(3, n))) g.finish();
