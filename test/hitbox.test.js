@@ -22,3 +22,7 @@ test('Aréna: a kapufáról lepattan, a gólhoz át kell érnie a vonalon', () =
   };
   const hit = shoot(470); assert.deepEqual(hit.goal, [1, 0]); assert.ok(hit.x >= 1516); const post = shoot(340); assert.equal(post.goal, null); assert.ok(post.max < 1490);
 });
+test('Perem: a legdurvább összecsapás sem lő ki senkit', () => {
+  const crash = (va, vb, arm) => { const g = duel('sumo'), [p, q] = g.P; Object.assign(p, { x: 765, y: 470, vx: va, vy: 0, dash: 0.3 }); Object.assign(q, { x: 845, y: 470, vx: vb, vy: 0, arm }); g.step(1 / 600); return q.vx - vb; };
+  assert.ok(crash(1500, -1500, 0) <= 1010); assert.ok(crash(1500, 0, 0) <= 1010); assert.ok(crash(300, 0, 0) > 300); // a kisebb lökés ereje megmarad
+});

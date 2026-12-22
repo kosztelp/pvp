@@ -1,5 +1,7 @@
 import { TAU, rand, dist, moveTop, bump, nearest, steer, unit, R, lerp } from '../lib.js';
-const CX = 800, CY = 470;
+const CX = 800, CY = 470, FREE = 650, EXTRA = 350;
+/** FREE erősségig a lökés változatlan, fölötte lágyan telítődik: FREE + EXTRA a plafon. */
+const soften = (p, vx, vy) => { const dx = p.vx - vx, dy = p.vy - vy, d = Math.hypot(dx, dy); if (d <= FREE) return; const k = (FREE + EXTRA * Math.tanh((d - FREE) / EXTRA)) / d; p.vx = vx + dx * k; p.vy = vy + dy * k; };
 export default {
   id: 'sumo', name: 'Perem', cat: 'vs', kind: 'harc', bg: '#0a2029', time: 75,
   how: 'Lökd le a többieket a jégről. A tábla közben egyre kisebb.',
@@ -22,11 +24,13 @@ export default {
             if (p.by && g.t - p.byT < 4) { p.by.score++; g.fx('point', p.x, p.y, p.by.i); }
           }
         }
+        const was = g.P.map((p) => [p.vx, p.vy]);
         for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
           const a = g.P[i], b = g.P[j]; if (a.dead > 0 || b.dead > 0 || a.inv || b.inv) continue;
           const v = bump(a, b, a.dash || b.dash ? 1.7 : 1.05, a.arm ? 5 : 1, b.arm ? 5 : 1);
           if (v) { a.by = b; b.by = a; a.byT = b.byT = g.t; if (v > 160) { g.fx('hit', (a.x + b.x) / 2, (a.y + b.y) / 2, a.i); g.buzz(a); g.buzz(b); } }
         }
+        g.P.forEach((p, i) => soften(p, ...was[i])); // egyszerre több ütközés sem adódhat össze
       },
       pl: (p) => ({ d: p.dead > 0 ? 1 : 0, v: p.inv > 0 ? 1 : 0, sh: p.arm > 0 ? 1 : 0 }),
       snap: () => ({ R: R(rad) }),
