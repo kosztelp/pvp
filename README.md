@@ -69,7 +69,7 @@ A játék a nagy képernyő böngészőjében fut, a telefonok WebRTC-vel közve
 
 - telefonos csatlakozáshoz **internet kell**, billentyűzettel és kontrollerrel a betöltött oldal nélküle is megy,
 - ha a közvetítő nem elérhető, a telefonok nem tudnak belépni (a `docs/config.js`-ben saját PeerServer is megadható),
-- ugyanazon a wifin a legbiztosabb; szigorú céges hálózat vagy VPN megakadályozhatja,
+- ugyanazon a wifin a legbiztosabb; vendégwifi, szigorú céges hálózat vagy VPN megakadályozhatja (a telefon ilyenkor kiírja, mit lehet tenni, és hogy milyen útvonalat talált),
 - a szoba addig él, amíg a nagy képernyőn nyitva és **előtérben** van a játék lapja.
 
 Távolról is megy: a menü „Másik szoba” pontjával egy második képernyő is ugyanazt a játékot mutatja.

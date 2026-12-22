@@ -2,27 +2,36 @@ import { drawArt, strokeLines, COLORS } from './art.js';
 import { makeEditor, sketch, far } from './editor.js';
 import { dial, cleanCode } from './net.js';
 const $ = (s) => document.querySelector(s), load = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* privát mód */ } };
-const show = (id) => ['enter', 'edit', 'pad'].forEach((k) => ($(`#${k}`).hidden = k !== id));
+const show = (id) => ['link', 'enter', 'edit', 'pad'].forEach((k) => ($(`#${k}`).hidden = k !== id));
 let ws, code = cleanCode(new URLSearchParams(location.search).get('szoba')), color = 0, me = null, st = null, games = [], pad = null, stop = false, wantJoin = false;
 let name = load('fl-name') || '', art = load('fl-art') || { s: 0, l: [] };
 const token = () => load(`fl-t-${code}`), send = (m) => ws?.readyState === 1 && ws.send(JSON.stringify(m));
 
-let tries = 0;
+let tries = 0, since = 0, last = null;
 const WHY = { lassú: 'Nem sikerült kapcsolódni. Legyetek egy wifin, és kapcsold ki a VPN-t!', jelzo: 'Nincs internet, vagy nem érhető el a közvetítő. Újrapróbálom…', böngésző: 'Ez a böngésző nem tud így csatlakozni. Próbáld Chrome-mal vagy Safarival!' };
 const net = (t) => { $('#net').hidden = !t; $('#net').textContent = t || ''; };
+/** Belépés előtti várakozás: mindig látszik, hol tart, és ha elakadt, mit lehet tenni. */
+function linkInfo() {
+  if ($('#link').hidden || stop) return; const sec = (Date.now() - since) / 1000, bad = sec > 7 || tries > 0, w = ws?.readyState === 0 ? ws : last, tv = w?.step === 'kepernyo';
+  $('#lt').textContent = bad ? (tv ? 'Nem találom az utat a nagy képernyőhöz' : 'Nem érem el az internetet') : 'Kapcsolódás'; $('#ls').textContent = `${code} szoba. ${bad ? 'Közben tovább próbálkozom.' : 'Pár másodperc.'}`;
+  $('#lh').hidden = !bad; $('#lh').replaceChildren(...(tv ? ['Csatlakozz ugyanarra a wifire, amin a nagy képernyő van.', 'Kapcsold ki a VPN-t és az adatforgalom-csökkentőt.', 'Vendégwifi nem jó: ott az eszközök nem látják egymást.', 'Ha így sem megy, oszd meg az egyik telefon netjét, és mindenki arra csatlakozzon, a nagy képernyő is.'] : ['Nézd meg, van-e internet a telefonon.', 'Kapcsold ki a VPN-t és a reklámszűrőt.', 'Próbáld a másik hálózaton: wifi helyett mobilnet, vagy fordítva.']).map((t) => { const l = document.createElement('li'); l.textContent = t; return l; }));
+  $('#lb').hidden = !bad; const f = (k) => (w?.paths.has(k) ? 'van' : 'nincs'); $('#ld').textContent = bad && tv ? `Helyi út: ${f('host')}, internetes: ${f('srflx')}, tartalék: ${f('relay')}` : '';
+}
+setInterval(linkInfo, 500);
 function connect() {
-  if (code.length !== 4) return enter(); net('Kapcsolódás…'); const w = (ws = dial(code));
+  if (code.length !== 4) return enter(); if (me) net('Kapcsolódás…'); else { if ($('#link').hidden) { since = Date.now(); last = null; } net(''); show('link'); } const w = (ws = dial(code)); linkInfo();
   w.onopen = () => { tries = 0; net(''); if (wantJoin || token()) join(); else send({ m: 'peek' }); };
   w.onmessage = (d) => { if (ws === w) on(JSON.parse(d)); };
-  w.onclose = (why) => { if (stop || ws !== w) return; tries++; if (why === 'nincs' && (!me || tries > 15)) { net(''); me = null; wantJoin = false; return enter(token() ? 'Ez a szoba most nincs nyitva. Fut a játék a nagy képernyőn?' : 'Nincs ilyen szoba. Nézd meg még egyszer a kódot!'); } net(WHY[why] || 'Megszakadt a kapcsolat, újrapróbálom…'); setTimeout(() => ws === w && connect(), 1500); };
+  w.onclose = (why) => { if (stop || ws !== w) return; tries++; last = w; if (why === 'nincs' && (!me || tries > 15)) { net(''); me = null; wantJoin = false; return enter(token() ? 'Ez a szoba most nincs nyitva. Fut a játék a nagy képernyőn?' : 'Nincs ilyen szoba. Nézd meg még egyszer a kódot!'); } if (me) net(WHY[why] || 'Megszakadt a kapcsolat, újrapróbálom…'); else { show('link'); if (why === 'böngésző') net(WHY[why]); } setTimeout(() => ws === w && connect(), 1500); };
 }
 const join = () => { wantJoin = true; send({ m: 'join', token: token(), name, art }); };
 function on(m) {
   if (m.m === 'peek') { color = m.c; edit(); }
   else if (m.m === 'you') { me = m.id; color = m.c; games = m.games; name = m.name; art = m.art; save(`fl-t-${code}`, m.token); history.replaceState(null, '', `?szoba=${code}`); head(); show('pad'); }
   else if (m.m === 'st') { st = m; status(); } else if (m.m === 'pad') setPad(m.pad); else if (m.m === 'buzz') navigator.vibrate?.(m.ms);
-  else if (m.m === 'bye') { stop = true; $('#net').hidden = false; $('#net').textContent = m.why; }
+  else if (m.m === 'bye') { stop = true; if (me) net(m.why); else { show('link'); $('#lt').textContent = m.why; $('#ls').textContent = ''; $('#lh').hidden = true; $('#link').classList.add('done'); } }
 }
+$('#lb').onclick = () => { tries = 0; $('#link').hidden = true; const w = ws; ws = null; w?.close(); connect(); };
 function enter(err = '') { show('enter'); $('#enter .err').textContent = err; }
 $('#enter form').onsubmit = (e) => { e.preventDefault(); code = cleanCode($('#code').value); if (code.length !== 4) return enter('A kód négy betűből áll.'); $('#enter .err').textContent = ''; tries = 0; connect(); };
 
