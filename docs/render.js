@@ -92,13 +92,10 @@ function button(ctx, G, p) {
   const w = G.who(p.i), r = p.r, s = w && sprite(w.id, w.c); ctx.fillStyle = 'rgba(0,0,0,.42)'; ctx.beginPath(); ctx.arc(p.x + 7, p.y + 10, r, 0, TAU); ctx.fill(); ctx.imageSmoothingQuality = 'high'; ctx.drawImage(body(p.tm), p.x - r, p.y - r, r * 2, r * 2); if (s) { const z = r * 1.5; ctx.drawImage(s, p.x - z / 2, p.y - z / 2 - 1, z, z); }
 }
 
-/** Gombfoci: a gomb szélén kis nyíl mutatja az irányt; ha lőhető a labda, a labdától induló nyíl a lövés útját. */
-function shotArrow(ctx, G, p, balls) {
-  const c = Math.cos(p.a), s = Math.sin(p.a), col = G.col(p.i), at = (x, y, k, w, h) => [[x + c * k, y + s * k], [x + c * (k - h) - s * w, y + s * (k - h) + c * w], [x + c * (k - h) + s * w, y + s * (k - h) - c * w]];
-  poly(ctx, at(p.x, p.y, p.r + 32, 10, 24), { fill: BONE, stroke: INK, w: 4 }); const b = balls.find((q) => q.i === p.k); if (!b || G.demo || G.who(p.i)?.bot) return;
-  const from = b.r + 6, wall = (o, v, lo, hi) => (v > 1e-3 ? (hi - o) / v : v < -1e-3 ? (lo - o) / v : 1e9), len = Math.max(from + 40, Math.min(300, wall(b.x, c, 50, 1550), wall(b.y, s, 96, 844)));
-  for (const [w, k] of [[13, INK], [7, col]]) { ctx.lineCap = 'round'; ctx.strokeStyle = k; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(b.x + c * from, b.y + s * from); ctx.lineTo(b.x + c * (len - 24), b.y + s * (len - 24)); ctx.stroke(); }
-  poly(ctx, at(b.x, b.y, len, 19, 30), { fill: col, stroke: INK, w: 4 }); disc(ctx, b.x, b.y, b.r + 5, { stroke: col, w: 4 });
+/** Gombfoci: a gomb szélén kis fehér nyíl mutatja, merre lő a játékos. */
+function shotArrow(ctx, p) {
+  const c = Math.cos(p.a), s = Math.sin(p.a), k = p.r + 32, h = 24, w = 10, x = p.x + c * (k - h), y = p.y + s * (k - h);
+  poly(ctx, [[p.x + c * k, p.y + s * k], [x - s * w, y + c * w], [x + s * w, y - c * w]], { fill: '#ffffff', stroke: INK, w: 4 });
 }
 export const RENDER = {
   lobby: { draw() {} },
@@ -170,7 +167,7 @@ export const RENDER = {
   soccer: { init(d) { this.f = d.f; table ??= pitch(d.f); }, draw(ctx, G, s) {
     ctx.drawImage(table, 0, 0); for (const [i, x] of [[0, 752], [1, 848]]) { text(ctx, s.g[i], x, 48, 62, { o: null, c: 'rgba(0,0,0,.6)' }); text(ctx, s.g[i], x, 46, 62, { o: null, c: TEAM[i] }); } text(ctx, ':', 800, 42, 50, { o: null, c: '#d9b98c' });
     for (const q of s.o) { ctx.fillStyle = 'rgba(0,0,0,.42)'; ctx.beginPath(); ctx.ellipse(q.x + 6, q.y + 9, q.r, q.r * 0.9, 0, 0, TAU); ctx.fill(); }
-    for (const p of byY(s.p)) button(ctx, G, p); for (const p of s.p) shotArrow(ctx, G, p, s.o);
+    for (const p of byY(s.p)) button(ctx, G, p); for (const p of s.p) shotArrow(ctx, p);
     for (const q of s.o) { const g = ctx.createRadialGradient(q.x - 6, q.y - 7, 1, q.x, q.y, q.r); g.addColorStop(0, '#ffffff'); g.addColorStop(0.55, '#f1ead9'); g.addColorStop(1, '#b3a78d'); disc(ctx, q.x, q.y, q.r, { fill: g }); disc(ctx, q.x, q.y, q.r * 0.52, { stroke: 'rgba(90,75,50,.4)', w: 2 }); }
     if (!G.demo) for (const p of s.p) text(ctx, G.who(p.i)?.name ?? '', p.x, p.y - p.r - 15, 21);
   } },

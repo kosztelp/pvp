@@ -51,7 +51,7 @@ export default {
         if (balls.length > 1) bump(balls[0], balls[1], 0.9);
         for (const p of g.P) { const x = clamp(p.x, X0 + BTN, X1 - BTN), y = clamp(p.y, Y0 + BTN, Y1 - BTN); if (x !== p.x) { p.x = x; p.vx *= -0.35; } if (y !== p.y) { p.y = y; p.vy *= -0.35; } corner(p, 0.35); } // a gomb a kereten belül marad
       },
-      pl: (p) => ({ tm: p.team, r: BTN, a: +p.dir.toFixed(2), k: pause > 0 ? -1 : target(p)?.i ?? -1 }), snap: () => ({ o: balls.map((b) => ({ i: b.i, x: R1(b.x), y: R1(b.y), r: b.r })), g: goals }),
+      pl: (p) => ({ tm: p.team, r: BTN, a: +p.dir.toFixed(2) }), snap: () => ({ o: balls.map((b) => ({ i: b.i, x: R1(b.x), y: R1(b.y), r: b.r })), g: goals }),
       bot(p) {
         const b = [...balls].sort((x, y) => dist(p, x) - dist(p, y))[0], gx = p.team ? X0 : X1, own = p.team ? X1 : X0, mates = g.P.filter((q) => q.team === p.team);
         const first = mates.reduce((a, q) => (dist(q, b) < dist(a, b) ? q : a), p) === p;
