@@ -24,5 +24,5 @@ test('Fénycsík: megjelennek a jelek, és felvehetők', () => {
   assert.equal(seen.size, 6);
 });
 test('Fénycsík: a pajzs egyszer megvéd a faltól, másodszor már nem', () => {
-  const g = solo(), [p] = g.P; Object.assign(p, { x: 40, y: 450, dir: Math.PI, shield: 1, lx: null }); for (let i = 0; i < 20; i++) g.step(1 / 60); assert.equal(p.out, 0); assert.ok(Math.cos(p.dir) > 0.9); assert.equal(p.shield, 0); Object.assign(p, { x: 40, dir: Math.PI }); for (let i = 0; i < 20; i++) g.step(1 / 60); assert.equal(p.out, 1);
+  const g = solo(), [p] = g.P; Object.assign(p, { x: 40, y: 450, dir: Math.PI, shield: 1, lx: null }); for (let i = 0; i < 20; i++) g.step(1 / 60); assert.equal(p.out, 0); assert.ok(Math.cos(p.dir) > 0.9); assert.equal(p.shield, 0); Object.assign(p, { x: 40, dir: Math.PI }); let out = 0; for (let i = 0; i < 20; i++) { g.step(1 / 60); if (g.ev.some((e) => JSON.stringify(e).includes('boom'))) out = 1; } assert.equal(out, 1); // a kör közben újraindulhat, ezért az eseményt nézzük
 });
