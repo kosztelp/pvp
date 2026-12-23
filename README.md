@@ -57,7 +57,7 @@ Az **Esc** vagy a **P** billentyű, a kontroller **Start** gombja vagy a bal fel
 
 ## Teljes képernyő
 
-A főmenüben az ikonnal, menet közben a szünet menüből, vagy bármikor a **T** billentyűvel. A telefonos kontrolleren a fejlécben van a gombja. Ahol a böngésző nem támogatja (például iPhone-on), ott a gomb nem jelenik meg.
+A főmenüben az ikonnal, menet közben a szünet menüből, vagy bármikor a **T** billentyűvel. A telefonos kontrolleren a fejlécben van a gombja. iPhone-on nincs ilyen lehetőség, ezért ott a gomb sem látszik: a Megosztás menü „Főképernyőhöz adás” pontjával kirakva viszont böngészősávok nélkül nyílik meg.
 
 ## A menü
 

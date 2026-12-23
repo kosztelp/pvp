@@ -147,4 +147,5 @@ keepAwake(); noZoom();
 // Elforgatott nézet: álló, lezárt forgatású telefonon is fekvő a kontroller, és a böngésző sávjai oldalra kerülnek.
 const turned = window.top !== window, tall = matchMedia('(orientation: portrait) and (pointer: coarse)'), turnUi = () => { $('#turn').hidden = !turned && !tall.matches; const t = turned ? 'Vissza az álló nézetre' : 'Fektetett nézet: fordítsd oldalra a telefont'; $('#turn').title = t; $('#turn').setAttribute('aria-label', t); };
 tall.addEventListener('change', turnUi); turnUi(); $('#turn').onclick = () => { stop = true; ws?.close(); const p = `play.html?szoba=${code}`; if (turned) window.top.location.href = new URL(p, location.href).href; else location.href = `./turn.html#${p}`; };
-$('#full').hidden = !document.fullscreenEnabled; $('#full').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen({ navigationUI: 'hide' })).catch(() => {});
+$('#full').hidden = IOS || !document.fullscreenEnabled; // iPhone-on nincs valódi teljes képernyő, ott az ikon félrevezetne
+ $('#full').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen({ navigationUI: 'hide' })).catch(() => {});
