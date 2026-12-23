@@ -2,6 +2,8 @@ import { clamp, rand, shuffle, R, TAU } from '../lib.js';
 const MAXR = 62, G = 1300, SUB = 4, TH = 6, NARROW = 36;
 /** A fej a tengely fölött: középpontja ennyivel feljebb, és ekkora a sugara (a rajzzal egyezik). */
 const HEAD = 40, HR = 36;
+/** Áttétel: a nagy kerék lassabban forog, így átjut az akadályokon, de síkon és dombon a kicsi a gyorsabb. */
+const spin = (r) => 12 * (38 / Math.max(20, r)) ** 1.5;
 function track() {
   const pts = [[-1400, 500], [-1400, 700], [0, 700]], ceil = [], marks = []; let x = 0, y = 700;
   const to = (dx, dy = 0) => { x += dx; y += dy; pts.push([x, y]); }, flat = (l) => to(l);
@@ -33,9 +35,11 @@ export function makeWheel(l) {
 }
 const circle = (r) => { const o = []; for (let i = 0; i <= 20; i++) o.push(100 + Math.cos((i / 20) * TAU) * r, 100 + Math.sin((i / 20) * TAU) * r); return o; };
 const hook = (r) => { const o = []; for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU; o.push(100, 100, 100 + Math.cos(a) * r, 100 + Math.sin(a) * r, 100 + Math.cos(a + 0.5) * r, 100 + Math.sin(a + 0.5) * r, 100, 100); } return o; };
+/** A botok kereke szakaszonként. */
+const BEST = { hills: circle(45), stairs: circle(90), tunnel: circle(45), bumps: hook(95), pits: circle(70), climb: circle(50), teeth: circle(80) };
 export default {
   id: 'wheel', name: 'Terep', cat: 'vs', kind: 'verseny', bg: '#2b1230', time: 150,
-  how: 'Rajzolj kereket, és indulj. Ha elakadsz, rajzolj másikat menet közben.',
+  how: 'A kis kerék gyorsabb, a nagy átjut az akadályokon. Rajzolj újat menet közben, ahogy változik a terep.',
   pad: { kind: 'wheel' },
   create(g) {
     const T = track(), P = T.pts; let fin = 0, endAt = Infinity; const ch = new Set();
@@ -58,7 +62,7 @@ export default {
       p.vx += jt * tx; p.vy += jt * ty; p.w += (rt * jt) / p.inert;
     };
     const sim = (p, dt) => {
-      if (!p.wh || p.rest > 0.4) return; const q = p.place ? 9 : 70; p.w += clamp((p.place ? 0 : 10.5) - p.w, -q * dt, q * dt); if (p.place) { p.vx *= Math.exp(-0.8 * dt); p.rest = Math.abs(p.vx) < 25 && Math.abs(p.vy) < 40 ? (p.rest || 0) + dt : 0; } p.vy += G * dt; p.vx *= Math.exp(-0.12 * dt); p.x += p.vx * dt; p.y += p.vy * dt; p.ang += p.w * dt; p.px = p.py = 0;
+      if (!p.wh || p.rest > 0.4) return; const q = p.place ? 9 : 70; p.w += clamp((p.place ? 0 : spin(p.rad)) - p.w, -q * dt, q * dt); if (p.place) { p.vx *= Math.exp(-0.8 * dt); p.rest = Math.abs(p.vx) < 25 && Math.abs(p.vy) < 40 ? (p.rest || 0) + dt : 0; } p.vy += G * dt; p.vx *= Math.exp(-0.12 * dt); p.x += p.vx * dt; p.y += p.vy * dt; p.ang += p.w * dt; p.px = p.py = 0;
       const c = Math.cos(p.ang), s = Math.sin(p.ang);
       for (const q of p.wh) {
         const v = [q[0] * c - q[1] * s, q[0] * s + q[1] * c], x = p.x + v[0], y = p.y + v[1];
@@ -93,7 +97,10 @@ export default {
       },
       pl: (p) => ({ a: +p.ang.toFixed(2), sk: p.stuck > 2 && !p.place ? 1 : 0, pc: p.place }),
       snap() { const w = [...ch].map((i) => [i, g.P[i].wh.map((q) => q.map(R))]); ch.clear(); return { w }; },
-      bot(p, dt) { p.botIn -= dt; if (p.place || (p.wh && p.stuck < [3, 1.6, 0.7][p.lv]) || p.botIn > 0) return; p.k = (p.k ?? Math.floor(rand(3))) + 1; const inT = T.ceil.some((c) => p.x > c[0] - 90 && p.x < c[1]); setWheel(p, inT ? circle(rand(38, 52)) : [circle(80), hook(95), circle(60), hook(75)][p.k % 4]); p.botIn = [2.4, 1.2, 0.5][p.lv]; },
+      bot(p, dt) {
+        const at = T.marks.findLast((m) => p.x > m[0] - 60); if (at && at !== p.at) { p.at = at; if (!p.place && Math.random() < [0, 0.4, 1][p.lv]) { p.k = -1; setWheel(p, BEST[at[1]]); p.botIn = 1.5; return; } } // új szakasz: hozzá való kereket rajzol
+        p.botIn -= dt; if (p.place || (p.wh && p.stuck < [3, 1.6, 0.7][p.lv]) || p.botIn > 0) return; p.k = (p.k ?? Math.floor(rand(3))) + 1; const inT = T.ceil.some((c) => p.x > c[0] - 90 && p.x < c[1]); setWheel(p, inT ? circle(rand(38, 52)) : [circle(80), hook(95), circle(60), hook(75)][p.k % 4]); p.botIn = [2.4, 1.2, 0.5][p.lv];
+      },
     };
   },
 };

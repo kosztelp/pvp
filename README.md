@@ -31,7 +31,7 @@ Ezek szabadon keverhetők. A rajzos játékokban gépen egérrel, vagy a kurzort
 | **Tűzpárbaj** | Három találat, és vége. A világos fedezékek széttörnek, az acél megmarad, a lövedék egyszer lepattan. |
 | **Detonátor** | Ketyeg. Érj hozzá valakihez, és add tovább, mielőtt nálad robban. |
 | **Nagydíj** | 3-4 kör. Arra mész, amerre a kart húzod. A turbó visszatölt, az olaj megpörget. Annyi sáv van, ahány versenyző (2-4). |
-| **Terep** | Rajzolj kereket, és indulj. Ha elakadsz, rajzolj másikat menet közben. |
+| **Terep** | A kis kerék gyorsabb, a nagy átjut az akadályokon. Rajzolj újat menet közben, ahogy változik a terep. |
 | **Fénycsík** | Fényt húzol magad után, ami csak ugráskor szakad meg. Ne menj neki semminek, és szedd össze a jeleket: pajzs, szellem, radír, vastag csík, lassítás, szédülés. |
 | **Terület** | Foglald el a padlót a saját színeddel. A végén a legnagyobb terület nyer. |
 | **Gombfoci** | Két csapat gombjai a posztón, két kapu. A lövés arra megy, amerre a nyíl mutat. Az utolsó fél percben bejön a második labda. |

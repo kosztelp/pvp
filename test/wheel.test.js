@@ -28,3 +28,6 @@ test('Terep: célba érés után mindenki megáll a pályán', () => {
     assert.ok(Math.abs(p.x - x) < 5, `még gurul: ${p.x - x}`); assert.ok(x > T.end - 50 && x < T.end + 700, `megállt: ${x - T.end}`);
   }
 });
+test('Terep: síkon a kis kerék a gyorsabb, a legnagyobb kör nem visz mindent', () => {
+  const g = new Match(wheel, [{ id: 'a' }, { id: 'b' }]), [a, b] = g.P; a.x = b.x = -1200; g.message('a', { m: 'wheel', l: circle(98) }); g.message('b', { m: 'wheel', l: circle(50) }); for (let i = 0; i < 60 * 3; i++) g.step(1 / 60); assert.ok(b.x - b.far <= 0 && b.x > a.x + 60, `${a.x} ${b.x}`);
+});
