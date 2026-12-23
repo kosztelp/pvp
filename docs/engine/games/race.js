@@ -3,15 +3,15 @@ const TRACKS = [
   [[180, 450], [240, 180], [560, 130], [760, 300], [980, 330], [1120, 150], [1400, 170], [1450, 450], [1380, 740], [1080, 760], [940, 600], [680, 580], [540, 750], [260, 740]],
   [[800, 130], [1330, 120], [1470, 290], [1270, 450], [1460, 620], [1330, 780], [900, 770], [770, 560], [600, 480], [440, 640], [260, 760], [120, 610], [190, 400], [130, 220], [330, 110]],
 ];
-/** Tágas pályák 3-4 sávhoz: a szembe futó szakaszok közt a szélesebb út mellett is marad hely. */
+/** Csavaros pályák 3-4 sávhoz, visszafordítókkal: a szomszédos szakaszok közt a szélesebb út mellett is marad hely. */
 const WIDE = [
-  [[800, 765], [500, 765], [230, 720], [140, 480], [180, 230], [400, 140], [620, 215], [800, 330], [980, 215], [1200, 140], [1420, 230], [1460, 480], [1370, 720], [1100, 765]],
-  [[145, 480], [175, 230], [370, 140], [560, 230], [740, 330], [930, 215], [1160, 140], [1400, 190], [1460, 430], [1390, 690], [1200, 760], [1020, 660], [840, 640], [640, 745], [390, 765], [200, 700]],
-  [[1000, 140], [1300, 150], [1455, 330], [1360, 540], [1330, 700], [1130, 765], [860, 640], [620, 560], [420, 720], [220, 720], [140, 500], [230, 250], [450, 150], [720, 170]],
+  [[900, 788], [560, 788], [250, 788], [115, 675], [240, 560], [560, 558], [860, 562], [985, 448], [860, 335], [560, 335], [240, 332], [115, 218], [250, 108], [600, 108], [1000, 108], [1340, 112], [1480, 240], [1310, 400], [1330, 540], [1485, 670], [1350, 788], [1120, 788]],
+  [[600, 790], [240, 790], [112, 690], [112, 560], [112, 250], [230, 110], [350, 230], [350, 440], [470, 555], [590, 440], [590, 230], [710, 110], [830, 230], [830, 440], [950, 555], [1070, 440], [1070, 235], [1200, 110], [1370, 112], [1487, 250], [1360, 430], [1487, 640], [1370, 790], [1000, 790]],
+  [[700, 110], [1060, 110], [1360, 110], [1485, 230], [1370, 345], [1130, 345], [1005, 455], [1130, 565], [1370, 568], [1487, 685], [1350, 790], [1000, 790], [800, 710], [755, 530], [640, 385], [450, 355], [365, 480], [465, 630], [400, 775], [225, 770], [112, 620], [112, 350], [180, 160], [400, 110]],
 ];
-const LANE = 72, LAPS = 4;
+const LANE = 72;
 /** Annyi sáv, ahány versenyző: legalább 2, legfeljebb 4. Több sávnál kicsit kisebbek az autók (`z`), hogy elférjen. */
-const lanesFor = (n) => Math.min(4, Math.max(2, n)), ZOOM = { 2: 1, 3: 0.9, 4: 0.8 };
+const lanesFor = (n) => Math.min(4, Math.max(2, n)), ZOOM = { 2: 1, 3: 0.76, 4: 0.62 };
 function curve(pts, step = 10) {
   const out = [];
   for (let i = 0; i < pts.length; i++) {
@@ -23,10 +23,10 @@ function curve(pts, step = 10) {
 }
 export default {
   id: 'race', name: 'Nagydíj', cat: 'vs', kind: 'verseny', bg: '#0d1f1b', time: 110,
-  how: `${LAPS} kör. Arra mész, amerre a kart húzod. A turbó visszatölt, az olaj megpörget.`,
+  how: 'Pár kör, az első nyer. Arra mész, amerre a kart húzod. A turbó visszatölt, az olaj megpörget.',
   pad: { kind: 'stick', a: 'Turbó', b: 'Olajfolt' },
   create(g) {
-    const n = g.P.length, lanes = lanesFor(n), z = ZOOM[lanes], pace = Math.sqrt(z), HW = (lanes * LANE * z) / 2, line = curve(pick(lanes > 2 ? WIDE : TRACKS)), N = line.length; let blots = [], fin = 0, endAt = Infinity;
+    const n = g.P.length, lanes = lanesFor(n), z = ZOOM[lanes], pace = Math.sqrt(z), HW = (lanes * LANE * z) / 2, LAPS = lanes > 2 ? 3 : 4, line = curve(pick(lanes > 2 ? WIDE : TRACKS)), N = line.length; let blots = [], fin = 0, endAt = Infinity;
     const at = (i) => line[((i % N) + N) % N];
     g.P.forEach((p, i) => {
       const k = -8 - 7 * Math.floor(i / lanes), a = at(k), b = at(k + 1), h = Math.atan2(b[1] - a[1], b[0] - a[0]), s = lanes > 2 ? ((i % lanes) - (lanes - 1) / 2) * LANE * z : i % 2 ? 30 : -30;
@@ -48,7 +48,7 @@ export default {
           p.sp += (mag * max - p.sp) * Math.min(1, dt * (mag * max < p.sp ? (off ? 6 : 2.2) : 2));
           const g2 = p.slip ? 1 : 7; p.vx += (Math.cos(p.h) * p.sp - p.vx) * Math.min(1, g2 * dt); p.vy += (Math.sin(p.h) * p.sp - p.vy) * Math.min(1, g2 * dt);
           p.x = clamp(p.x + p.vx * dt, 42, 1558); p.y = clamp(p.y + p.vy * dt, 42, 858);
-          if (Math.hypot(at(p.idx)[0] - p.x, at(p.idx)[1] - p.y) > HW + 158) { const q = at(p.idx), q2 = at(p.idx + 2); p.x = q[0]; p.y = q[1]; p.sp = 0; p.vx = p.vy = 0; p.h = Math.atan2(q2[1] - q[1], q2[0] - q[0]); }
+          if (Math.hypot(at(p.idx)[0] - p.x, at(p.idx)[1] - p.y) > HW + (lanes > 2 ? 60 : 158)) { const q = at(p.idx), q2 = at(p.idx + 2); p.x = q[0]; p.y = q[1]; p.sp = 0; p.vx = p.vy = 0; p.h = Math.atan2(q2[1] - q[1], q2[0] - q[0]); }
           if (p.hit.b && !p.bc && !p.place) { p.bc = 5; blots.push({ x: p.x - Math.cos(p.h) * 80 * z, y: p.y - Math.sin(p.h) * 80 * z, t: 12, c: p.i }); g.fx('splat', p.x, p.y, p.i); }
           for (const b of blots) if (!p.slip && segDist(b.x, b.y, spine(p)) < 28 * z + p.r * 0.5 && b.t < 11.8) { p.slip = 0.8; b.t = 0; g.fx('slip', p.x, p.y, p.i); g.buzz(p, 200); }
           const lap = Math.floor(p.prog / N); if (lap > (p.lap ?? 0) && !p.place) { p.lap = lap; if (lap < LAPS) g.fx('lap', p.x, p.y, p.i); }

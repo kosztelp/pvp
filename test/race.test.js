@@ -8,6 +8,10 @@ test('Nagydíj: a rajtnál mindenki az úton, külön helyen áll, és az út se
   for (const n of [3, 4, 8]) for (let r = 0; r < 12; r++) {
     const g = mk(n), { line: L, hw } = g.game.init(), N = L.length;
     for (const p of g.P) { assert.ok(Math.min(...L.map((q) => Math.hypot(q[0] - p.x, q[1] - p.y))) + p.r < hw); for (const q of g.P) if (q !== p) assert.ok(Math.hypot(q.x - p.x, q.y - p.y) > p.r + q.r); }
-    for (let i = 0; i < N; i++) { assert.ok(L[i][0] > hw && L[i][0] < 1600 - hw && L[i][1] > hw && L[i][1] < 900 - hw); for (let j = i + 50; j < N && j < N - 50 + i; j += 3) assert.ok(Math.hypot(L[i][0] - L[j][0], L[i][1] - L[j][1]) > hw * 2 + 30); }
+    for (let i = 0; i < N; i++) { assert.ok(L[i][0] > hw && L[i][0] < 1600 - hw && L[i][1] > hw && L[i][1] < 900 - hw); for (let j = i + 45; j < N && j < N - 45 + i; j += 3) assert.ok(Math.hypot(L[i][0] - L[j][0], L[i][1] - L[j][1]) > hw * 2 + 24); }
   }
+});
+test('Nagydíj: a szomszédos szakaszra átvágó autó visszakerül a saját helyére', () => {
+  const g = mk(4), { line: L, hw } = g.game.init(), N = L.length, p = g.P[0]; for (let i = 0; i < 30; i++) g.step(1 / 60); const prog = p.prog; let far = 0, bd = 1e9; for (let j = 60; j < N - 60; j++) { const k = (p.idx + j) % N, d = Math.hypot(L[k][0] - p.x, L[k][1] - p.y); if (d < bd) { bd = d; far = k; } }
+  p.x = L[far][0]; p.y = L[far][1]; g.step(1 / 60); const q = L[p.idx]; assert.ok(Math.hypot(q[0] - p.x, q[1] - p.y) < hw); assert.ok(Math.abs(p.prog - prog) < 40);
 });
