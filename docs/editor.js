@@ -1,5 +1,5 @@
 // Karakterrajzoló: a telefonos oldal és a nagy képernyő szerkesztője is ezt használja.
-import { drawArt, randomArt, INKS, INK_NAMES, SHAPES } from './art.js';
+import { drawArt, randomArt, sticker, INKS, INK_NAMES, SHAPES, EMOJI, FORMS, MAX_STICKERS } from './art.js';
 const $ = (s) => document.querySelector(s);
 /** Ujjal vagy egérrel rajzolás egy vásznon; a pontokat a megadott egységekben adja vissza. */
 export function sketch(cv, { start, move, end, w, h }) {
@@ -9,13 +9,40 @@ export function sketch(cv, { start, move, end, w, h }) {
   const up = (e) => { if (e.pointerId === id) { id = null; end(); } }; cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
 }
 export const far = (l, x, y, d) => Math.hypot(l.at(-2) - x, l.at(-1) - y) >= d;
+const TABS = [['draw', 'Rajz'], ['emoji', 'Emojik'], ['form', 'Alakzatok']];
 export function makeEditor(onDone) {
-  let art = { s: 0, l: [] }, color = '#ccc', ink = 0, wide = 1; const W = [[5, 'Vékony'], [9, 'Közepes'], [18, 'Vastag']], c = $('#art').getContext('2d');
-  const paint = () => { c.setTransform(3, 0, 0, 3, 0, 0); c.clearRect(0, 0, 200, 200); drawArt(c, art, color); $('#tip').hidden = art.l.length > 0; };
-  INKS.forEach((q, i) => { const b = document.createElement('button'); b.type = 'button'; b.style.setProperty('--c', q); b.setAttribute('aria-label', INK_NAMES[i]); b.setAttribute('aria-pressed', i === 0); b.onclick = () => { ink = i; [...$('#inks').children].forEach((x, k) => x.setAttribute('aria-pressed', k === i)); }; $('#inks').append(b); });
-  sketch($('#art'), { w: () => 200, h: () => 200, start: (x, y) => { art.l.push([ink, W[wide][0], x, y]); paint(); }, move: (x, y) => { const l = art.l.at(-1); if (l && far(l, x, y, 2.5)) { l.push(x, y); paint(); } }, end() {} });
+  let art = { s: 0, l: [] }, color = '#ccc', ink = 0, wide = 1, tab = 'draw', sel = null, act = null; const W = [[5, 'Vékony'], [9, 'Közepes'], [18, 'Vastag']], c = $('#art').getContext('2d'), row = $('#edit .row');
+  const mk = (t, id, cls = '') => { const e = document.createElement(t); if (id) e.id = id; e.className = cls; return e; }, btn = (text, on) => { const b = mk('button'); b.type = 'button'; b.textContent = text; b.onclick = on; return b; };
+  const tabs = mk('div', 'tabs'), tray = mk('div', 'tray'), tools = mk('div', 'tools', 'row'); tabs.setAttribute('role', 'group'); tabs.setAttribute('aria-label', 'Mivel dolgozol'); $('#inks').before(tabs, tray); row.after(tools);
+  /** A kijelölt matrica sarka: innen húzva nagyítható és forgatható. */
+  const grip = (q) => { const r = q[4] * 0.62, a = q[5] + Math.PI / 4; return [q[2] + Math.cos(a) * r, q[3] + Math.sin(a) * r]; };
+  const paint = () => {
+    c.setTransform(3, 0, 0, 3, 0, 0); c.clearRect(0, 0, 200, 200); drawArt(c, art, color); $('#tip').hidden = art.l.length > 0 || !!art.k?.length;
+    if (sel) { const [gx, gy] = grip(sel); c.save(); c.translate(sel[2], sel[3]); c.rotate(sel[5]); c.strokeStyle = '#fff'; c.lineWidth = 1.2; c.setLineDash([4, 3]); const h = sel[4] * 0.44; c.strokeRect(-h, -h, h * 2, h * 2); c.restore(); c.beginPath(); c.arc(gx, gy, 7, 0, 7); c.fillStyle = '#fff'; c.fill(); c.strokeStyle = '#0a0d13'; c.lineWidth = 2; c.stroke(); }
+    for (const b of tools.children) b.disabled = !sel;
+  };
+  const show = (t) => {
+    tab = t; if (t === 'draw') sel = null; [...tabs.children].forEach((b, i) => b.setAttribute('aria-pressed', TABS[i][0] === t)); tray.hidden = t === 'draw'; $('#inks').hidden = t === 'emoji'; row.hidden = t !== 'draw'; tools.hidden = t === 'draw'; tray.replaceChildren(); tray.scrollTop = 0;
+    if (t !== 'draw') (t === 'emoji' ? EMOJI : FORMS).forEach((q, i) => { const b = btn(t === 'emoji' ? q : '', () => add(t === 'emoji' ? 0 : 1, i)); if (t === 'form') { b.setAttribute('aria-label', q[0]); const v = mk('canvas'); v.width = v.height = 88; const x = v.getContext('2d'); x.scale(0.88, 0.88); sticker(x, [1, i, 50, 50, 84, 0, 0, 0]); b.append(v); } tray.append(b); });
+    $('#tip').textContent = t === 'draw' ? 'Rajzold meg a jeled' : 'Válassz lentről, és húzd a helyére'; paint();
+  };
+  const add = (t, i) => { const k = (art.k ??= []); if (k.length >= MAX_STICKERS) { $('#tip').textContent = `Legfeljebb ${MAX_STICKERS} matrica fér rá`; $('#tip').hidden = false; return; } const n = k.length; sel = [t, i, 100 + (n % 3) * 12 - (n ? 12 : 0), 100 + (n % 4) * 8, 74, 0, ink, art.l.length]; k.push(sel); paint(); };
+  TABS.forEach(([id, text]) => tabs.append(btn(text, () => show(id))));
+  tools.append(btn('Kisebb', () => size(1 / 1.18)), btn('Nagyobb', () => size(1.18)), btn('Forgat', () => { sel[5] = turn(sel[5] + Math.PI / 12); paint(); }), btn('Törlés', () => { art.k.splice(art.k.indexOf(sel), 1); sel = null; paint(); }));
+  const turn = (a) => Math.atan2(Math.sin(a), Math.cos(a)), lim = (v, a, b) => Math.max(a, Math.min(b, v)), size = (f) => { sel[4] = lim(sel[4] * f, 18, 150); paint(); };
+  INKS.forEach((q, i) => { const b = document.createElement('button'); b.type = 'button'; b.style.setProperty('--c', q); b.setAttribute('aria-label', INK_NAMES[i]); b.setAttribute('aria-pressed', i === 0); b.onclick = () => { ink = i; [...$('#inks').children].forEach((x, k) => x.setAttribute('aria-pressed', k === i)); if (sel?.[0]) { sel[6] = i; paint(); } }; $('#inks').append(b); });
+  sketch($('#art'), { w: () => 200, h: () => 200,
+    start: (x, y) => {
+      if (tab === 'draw') { art.l.push([ink, W[wide][0], x, y]); return paint(); }
+      if (sel) { const [gx, gy] = grip(sel); if (Math.hypot(gx - x, gy - y) < 17) { act = { a: sel[5] - Math.atan2(y - sel[3], x - sel[2]), k: sel[4] / Math.max(8, Math.hypot(x - sel[2], y - sel[3])) }; return; } }
+      const hit = (q) => Math.hypot(q[2] - x, q[3] - y) < Math.max(16, q[4] * 0.5); if (!sel || !hit(sel)) sel = (art.k || []).findLast(hit) || null; act = sel && { x: sel[2] - x, y: sel[3] - y }; paint();
+    },
+    move: (x, y) => {
+      if (tab === 'draw') { const l = art.l.at(-1); if (l && far(l, x, y, 2.5)) { l.push(x, y); paint(); } return; }
+      if (!act || !sel) return; if (act.k) { sel[4] = lim(Math.hypot(x - sel[2], y - sel[3]) * act.k, 18, 150); sel[5] = turn(Math.atan2(y - sel[3], x - sel[2]) + act.a); } else { sel[2] = lim(x + act.x, 0, 200); sel[3] = lim(y + act.y, 0, 200); } paint();
+    }, end() { act = null; } });
   $('#size').textContent = W[wide][1]; $('#size').onclick = () => { wide = (wide + 1) % 3; $('#size').textContent = W[wide][1]; };
-  $('#shape').onclick = () => { art.s = (art.s + 1) % SHAPES; paint(); }; $('#undo').onclick = () => { art.l.pop(); paint(); }; $('#rnd').onclick = () => { art = randomArt(); paint(); };
-  $('#ready').onclick = () => { const n = $('#name').value.trim(); if (!n) { $('#name').focus(); $('#name').placeholder = 'Írd be a neved'; return; } if (!art.l.length) art = { ...randomArt(), s: art.s }; onDone(n, art); };
-  return { open(name, a, col, label) { art = structuredClone(a); color = col; $('#name').value = name; $('#ready').textContent = label; paint(); } };
+  $('#shape').onclick = () => { art.s = (art.s + 1) % SHAPES; paint(); }; $('#undo').onclick = () => { const k = art.k?.at(-1); if (k && k[7] >= art.l.length) art.k.pop(); else art.l.pop(); paint(); }; $('#rnd').onclick = () => { art = randomArt(); paint(); };
+  $('#ready').onclick = () => { const n = $('#name').value.trim(); if (!n) { $('#name').focus(); $('#name').placeholder = 'Írd be a neved'; return; } if (!art.l.length && !art.k?.length) art = { ...randomArt(), s: art.s }; sel = null; onDone(n, art); };
+  return { open(name, a, col, label) { art = structuredClone(a); color = col; $('#name').value = name; $('#ready').textContent = label; show('draw'); } };
 }

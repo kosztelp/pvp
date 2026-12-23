@@ -12,7 +12,7 @@ test('Fénycsík: a vonal csak ugráskor szakad meg', () => {
   assert.ok(all > 0);
 });
 test('Fénycsík: a kar remegése nem töri meg a vonalat', () => {
-  const g = new Match(byId.curve, [{ id: 1 }, { id: 2 }]); for (let i = 0; i < 40; i++) { g.step(1 / 60); g.snap(); } const [p] = g.P; Object.assign(p, { x: 300, y: 450, dir: 0, lx: null }); const hs = [];
+  const g = new Match(byId.curve, [{ id: 1 }, { id: 2 }]); for (let i = 0; i < 40; i++) { g.step(1 / 60); g.snap(); } const [p] = g.P; Object.assign(p, { x: 300, y: 450, dir: 0, lx: null }); Object.assign(g.P[1], { x: 300, y: 800, dir: 0, lx: null }); g.input(2, { x: 1 }); const hs = [];
   for (let i = 0; i < 90; i++) { const e = i % 2 ? 0.12 : -0.12; g.input(1, { x: Math.cos(e), y: Math.sin(e) }); g.step(1 / 60); for (const [k, a, b, x, y] of g.snap().n) if (k === 0) hs.push(Math.atan2(y - b, x - a)); }
   assert.ok(hs.length > 20); assert.ok(hs.every((h) => Math.abs(h) < 0.05), `${Math.max(...hs.map(Math.abs))}`);
 });

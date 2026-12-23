@@ -26,3 +26,10 @@ test('rajz tisztítása', () => {
   assert.equal(cleanArt(null), null); assert.deepEqual(cleanArt({ s: 99, l: [[77, 900, -5, 1e9], 'x', [0, 5, NaN, 2]] }), { s: 0, l: [[0, 30, 0, 200]] });
   const a = randomArt(); assert.deepEqual(cleanArt(a), a);
 });
+test('matricák tisztítása', () => {
+  const k = [[0, 3, 100, 90, 60, 0.5, 0, 0], [1, 2, 50, 60, 40, 0, 3, 1]]; assert.deepEqual(cleanArt({ s: 1, l: [[0, 5, 1, 2]], k }).k, k);
+  assert.deepEqual(cleanArt({ s: 0, l: [], k: [[0, 999, 1, 1, 1, 1, 1, 1], [2, 0], 'x', null, [1, 0, 1e9, NaN, 1e9, 'a', 77, 50]] }).k, [[1, 0, 200, 100, 150, 0, 0, 0]]); assert.equal(cleanArt({ s: 0, l: [], k: Array(50).fill(k[0]) }).k.length, 12);
+});
+test('Tűzpárbaj: az acél fedezék sosem törik szét', () => {
+  for (let r = 0; r < 4; r++) { const g = new Match(GAMES.find((q) => q.id === 'shooter'), Array.from({ length: 8 }, (_, i) => ({ id: i, bot: true }))), w = g.game.init().walls, steel = w.map((q, i) => (q[2] > 3 ? i : -1)).filter((i) => i >= 0); assert.ok(steel.length >= 8); while (!g.done && g.t < 200) { g.step(1 / 60); g.ev.length = 0; } const e = g.game.init().walls; for (const i of steel) assert.equal(e[i][2], w[i][2]); }
+});

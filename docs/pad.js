@@ -108,12 +108,20 @@ function fit() {
   dc.style.width = `${w + 6}px`; dc.style.height = `${h + 6}px`; const d = Math.min(3, devicePixelRatio || 1); dc.width = Math.round(w * d); dc.height = Math.round(h * d); redraw();
 }
 new ResizeObserver(fit).observe($('#sheet'));
+/** A pálya elemei a telefonon, ugyanazokkal a színekkel, mint a nagy képernyőn. */
+function obstacles(c, o) {
+  const ring = (x, y, r, col) => { c.beginPath(); c.arc(x, y, r, 0, 7); c.fillStyle = '#0a0d13'; c.fill(); c.strokeStyle = col; c.lineWidth = 12; c.stroke(); }, arrow = (x, y, a, col, l = 60) => { c.strokeStyle = col; c.lineWidth = 11; c.lineCap = c.lineJoin = 'round'; const p = (d, r) => [x + Math.cos(a + d) * r, y + Math.sin(a + d) * r]; c.beginPath(); c.moveTo(...p(Math.PI, l)); c.lineTo(...p(0, l)); c.moveTo(...p(0.6, l * 0.4)); c.lineTo(...p(0, l)); c.lineTo(...p(-0.6, l * 0.4)); c.stroke(); };
+  for (const [x, y, w, h] of o.no) { c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip(); c.fillStyle = '#ff5a4526'; c.fillRect(x, y, w, h); c.strokeStyle = '#ff5a4570'; c.lineWidth = 7; for (let k = -h; k < w; k += 48) { c.beginPath(); c.moveTo(x + k, y + h); c.lineTo(x + k + h, y); c.stroke(); } c.restore(); }
+  for (const [x, y, w, h, ax, ay] of o.fan) for (let k = 0; k < 3; k++) arrow(x + w / 2, y + (h * (k + 0.5)) / 3, Math.atan2(ay, ax), '#7fe9ff');
+  for (const [x, y, w, h, dx, dy] of o.gate) { c.strokeStyle = '#8fa3c4'; c.lineWidth = 5; c.setLineDash([14, 12]); c.strokeRect(x - Math.abs(dx), y - Math.abs(dy), w + 2 * Math.abs(dx), h + 2 * Math.abs(dy)); c.setLineDash([]); c.fillStyle = '#5b6b8699'; c.fillRect(x, y, w, h); }
+  for (const [x, y, u, v] of o.por) { ring(x, y, 42, '#3f8cff'); ring(u, v, 42, '#ff8a3c'); } for (const [x, y, r] of o.bump) ring(x, y, r, '#ff62a8'); for (const [x, y] of o.mag) ring(x, y, 32, '#a274ff'); for (const [x, y, l] of o.spin) { c.beginPath(); c.arc(x, y, l, 0, 7); c.setLineDash([14, 12]); c.strokeStyle = '#ffd45a'; c.lineWidth = 6; c.stroke(); c.setLineDash([]); ring(x, y, 16, '#ffd45a'); } for (const [x, y, u, v] of o.can) { ring(x, y, 40, '#22d38c'); arrow(x, y, Math.atan2(v, u), '#22d38c', 70); }
+}
 function redraw() {
   const c = dx, d = dc.width / dc.clientWidth, sx = dc.width / dim[0], sy = dc.height / dim[1], px = () => c.setTransform(d, 0, 0, d, 0, 0), units = () => c.setTransform(sx, 0, 0, sy, off[0] * sx, off[1] * sy); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, dc.width, dc.height); units();
   if (pad.kind === 'wheel') { c.strokeStyle = 'rgba(255,255,255,.18)'; c.lineWidth = 1.5; for (const r of [33, 66, 98]) { c.beginPath(); c.arc(100, 100, r, 0, 7); c.stroke(); } const l = live || lines.at(-1); if (l) strokeLines(c, [[0, 9, ...l]]); c.fillStyle = COLORS[color]; c.beginPath(); c.arc(100, 100, 6, 0, 7); c.fill(); }
   else if (pad.kind === 'memo') strokeLines(c, live ? [...lines, live] : lines);
   else {
-    c.fillStyle = '#5b6b86'; for (const q of pad.walls) c.fillRect(...q); c.fillStyle = '#ffb91a'; c.fillRect(pad.goal[0], pad.goal[1], pad.goal[2], 100); c.fillStyle = '#eef0ea'; c.fillRect(pad.from[0] - 40, 0, 80, 46);
+    c.fillStyle = '#5b6b86'; for (const q of pad.walls) c.fillRect(...q); obstacles(c, pad.ob); c.fillStyle = '#ffb91a'; c.fillRect(pad.goal[0], pad.goal[1], pad.goal[2], 100); c.fillStyle = '#eef0ea'; for (const f of pad.from) c.fillRect(f[0] - 40, 0, 80, 46);
     c.lineCap = c.lineJoin = 'round'; c.strokeStyle = COLORS[color]; c.lineWidth = 5; for (const l of live ? [...lines, live] : lines) { units(); c.beginPath(); for (let i = 0; i < l.length; i += 2) c[i ? 'lineTo' : 'moveTo'](l[i], l[i + 1]); px(); c.stroke(); }
     px(); c.fillStyle = '#0a0d13'; c.font = '700 15px Saira'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('Cél', ((pad.goal[0] + pad.goal[2] / 2 + off[0]) * sx) / d, ((pad.goal[1] + 50) * sy) / d);
   }

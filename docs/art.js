@@ -6,7 +6,16 @@ export const INK_NAMES = ['Fehér', 'Kivágás', 'Piros', 'Sárga', 'Zöld', 'K�
 export const SHAPES = 5;
 const MAX_POINTS = 2500;
 
-// Rajz: { s: alapforma, l: [[tintaszín, vastagság, x, y, x, y, ...], ...] }, 0..200-as négyzetben
+/** Matricák. Emoji: a készülék saját betűkészlete rajzolja; alakzat: tintaszínnel kitöltött útvonal -50..50 között. */
+export const EMOJI = [...'😎😈💀👽🤖👻🤡🥶😂😡🤠🤓👀👑🎩🎧🔥⚡⭐💎💣🚀🏆🌈🐺🦊🦁🐸🦄🐙🍕⚽'];
+export const FORMS = [
+  ['Csillag', 'M0-48 14-16 48-15 21 6 31 40 0 20-31 40-21 6-48-15-14-16Z'], ['Szív', 'M0 42C-60 0-46-42-20-42-8-42 0-32 0-24 0-32 8-42 20-42 46-42 60 0 0 42Z'], ['Villám', 'M12-48-30 8-4 8-14 48 30-12 4-12Z'], ['Korona', 'M-46 30-46-26-22 0 0-38 22 0 46-26 46 30Z'],
+  ['Szarvak', 'M-44 30C-56-10-48-36-30-48-34-22-26-4-10 12L-16 30ZM44 30C56-10 48-36 30-48 34-22 26-4 10 12L16 30Z'], ['Napszemüveg', 'M-50-14H50V-4H46C44 16 34 22 24 22 12 22 6 12 5-2H-5C-6 12-12 22-24 22-34 22-44 16-46-4H-50Z'], ['Bajusz', 'M0-6C10-20 26-16 32-4 38 4 46 2 50-6 48 16 32 24 18 20 8 18 2 10 0 4-2 10-8 18-18 20-32 24-48 16-50-6-46 2-38 4-32-4-26-16-10-20 0-6Z'], ['Agyarak', 'M-34-20H34L24 30 14-4H-14L-24 30Z'],
+  ['Láng', 'M4-50C10-26 36-14 34 14 33 36 16 48 0 48-18 48-34 36-34 14-34 0-26-8-20-18-16-6-12-4-8-2-12-22-6-38 4-50Z'], ['Gyémánt', 'M-28-36H28L48-8 0 44-48-8Z'], ['Hold', 'M14-46A46 46 0 1 0 40 32A38 38 0 0 1 14-46Z'], ['Szem', 'M-48 0C-26-30 26-30 48 0 26 30-26 30-48 0ZM0-14A14 14 0 1 0 0 14A14 14 0 0 0 0-14Z'],
+  ['Maszk', 'M-50-16C-26-30-10-18 0-10 10-18 26-30 50-16 48 14 30 26 14 18 6 14 4 10 0 10-4 10-6 14-14 18-30 26-48 14-50-16ZM-34-6C-24-12-14-6-12 2-20 8-32 4-34-6ZM34-6C24-12 14-6 12 2 20 8 32 4 34-6Z'], ['Taréj', 'M-40 40-44-4-26 10-22-30-6-4 0-48 6-4 22-30 26 10 44-4 40 40Z'], ['Koponya', 'M0-46C-28-46-44-28-44-4-44 12-36 20-26 26V44H26V26C36 20 44 12 44-4 44-28 28-46 0-46ZM-18-12A11 11 0 1 0-18 10A11 11 0 0 0-18-12ZM18-12A11 11 0 1 0 18 10A11 11 0 0 0 18-12Z'], ['Gyűrű', 'M0-46A46 46 0 1 0 0 46A46 46 0 0 0 0-46ZM0-28A28 28 0 1 1 0 28A28 28 0 0 1 0-28Z'],
+];
+export const MAX_STICKERS = 12;
+// Rajz: { s: alapforma, l: [[tintaszín, vastagság, x, y, x, y, ...], ...], k: [[0 emoji / 1 alakzat, sorszám, x, y, méret, forgatás, tintaszín, hány vonal után], ...] }, 0..200-as négyzetben
 export function cleanStrokes(raw, maxStrokes = 80) {
   const out = [];
   let total = 0;
@@ -27,7 +36,9 @@ export function cleanStrokes(raw, maxStrokes = 80) {
 }
 export function cleanArt(a) {
   if (!a || typeof a !== 'object') return null;
-  return { s: Number.isInteger(a.s) && a.s >= 0 && a.s < SHAPES ? a.s : 0, l: cleanStrokes(a.l) };
+  const l = cleanStrokes(a.l), num = (v, lo, hi, d) => (Number.isFinite(v) ? Math.round(Math.min(hi, Math.max(lo, v)) * 100) / 100 : d), k = [];
+  if (Array.isArray(a.k)) for (const q of a.k.slice(0, MAX_STICKERS)) if (Array.isArray(q) && (q[0] === 0 || q[0] === 1) && Number.isInteger(q[1]) && (q[0] ? FORMS : EMOJI)[q[1]]) k.push([q[0], q[1], num(q[2], 0, 200, 100), num(q[3], 0, 200, 100), num(q[4], 18, 150, 60), num(q[5], -7, 7, 0), INKS[q[6]] ? q[6] : 0, num(Math.trunc(q[7]), 0, l.length, l.length)]);
+  return { s: Number.isInteger(a.s) && a.s >= 0 && a.s < SHAPES ? a.s : 0, l, ...(k.length ? { k } : {}) };
 }
 
 /** Véletlen jel: középre tükrözött, éles vonalú maszk. */
@@ -60,5 +71,13 @@ export function mixHex(a, b, t) { const p = (h, i) => parseInt(h.slice(1 + i * 2
 export function drawArt(ctx, art, color) {
   ctx.lineJoin = 'miter'; ctx.save(); bodyPath(ctx, art.s); const g = ctx.createLinearGradient(0, 30, 0, 180); g.addColorStop(0, mixHex(color, '#0a0d13', 0.62)); g.addColorStop(1, mixHex(color, '#0a0d13', 0.92)); ctx.fillStyle = g; ctx.fill();
   ctx.lineWidth = 2.5; for (const [k, a] of [[0.8, 0.35], [0.62, 0.16]]) { bodyPath(ctx, art.s, k); ctx.globalAlpha = a; ctx.strokeStyle = color; ctx.stroke(); } ctx.globalAlpha = 1;
-  bodyPath(ctx, art.s); ctx.strokeStyle = color; ctx.lineWidth = 9; ctx.stroke(); ctx.restore(); strokeLines(ctx, art.l);
+  bodyPath(ctx, art.s); ctx.strokeStyle = color; ctx.lineWidth = 9; ctx.stroke(); ctx.restore();
+  let from = 0; for (const q of art.k || []) { strokeLines(ctx, art.l.slice(from, q[7])); from = Math.max(from, q[7]); sticker(ctx, q); } strokeLines(ctx, art.l.slice(from));
+}
+const paths = [];
+export function sticker(ctx, [t, i, x, y, size, rot, ink]) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
+  if (t) { ctx.scale(size / 100, size / 100); ctx.fillStyle = INKS[ink]; const p = (paths[i] ??= new Path2D(FORMS[i][1])); ctx.lineJoin = 'round'; ctx.lineWidth = 7; ctx.strokeStyle = ink === 1 ? 'rgba(255,255,255,.3)' : 'rgba(10,13,19,.75)'; ctx.stroke(p); ctx.fill(p, 'evenodd'); }
+  else { ctx.fillStyle = '#fff'; ctx.font = `${size * 0.86}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(EMOJI[i], 0, size * 0.05); }
+  ctx.restore();
 }

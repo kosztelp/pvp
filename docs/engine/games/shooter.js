@@ -1,16 +1,19 @@
 import { moveTop, keepIn, circleRect, segDist, bump, unit, rand, pick, nearest, dist, angDiff, steer, clamp, R, R1, luck } from '../lib.js';
 const C = 100, SPEED = 470, LIFE = 2.7, TURN = 15; // a lövedék elől ki lehet térni
+const STEEL = 9;
+/** #: három találattól széttörik, @: acél, mindig megmarad. */
 const MAPS = [
-  ['................', '..##........##..', '..#..........#..', '......#..#......', '....#..##..#....', '......#..#......', '..#..........#..', '..##........##..', '................'],
-  ['................', '...#...##...#...', '...#........#...', '.....##..##.....', '..#..........#..', '.....##..##.....', '...#........#...', '...#...##...#...', '................'],
+  ['................', '..@#........#@..', '..#..........#..', '......@..@......', '....#..##..#....', '......@..@......', '..#..........#..', '..@#........#@..', '................'],
+  ['................', '...@...##...@...', '...#........#...', '.....@#..#@.....', '..#..........#..', '.....@#..#@.....', '...#........#...', '...@...##...@...', '................'],
+  ['................', '..#...@##@...#..', '..@..........@..', '.....#....#.....', '...@...@@...@...', '.....#....#.....', '..@..........@..', '..#...@##@...#..', '................'],
 ];
 export default {
   id: 'shooter', name: 'Tűzpárbaj', cat: 'vs', kind: 'harc', bg: '#1b2028', time: 90,
-  how: 'Három találat, és vége. A fedezékek széttörnek, a lövedék egyszer lepattan.',
+  how: 'Három találat, és vége. A világos fedezékek széttörnek, az acél megmarad, a lövedék egyszer lepattan.',
   pad: { kind: 'stick', a: 'Lövés', b: 'Vetődés' },
   create(g) {
     const map = pick(MAPS), walls = []; let bullets = [], items = [], id = 1, nextItem = 5;
-    map.forEach((row, y) => [...row].forEach((c, x) => { if (c === '#') walls.push({ i: walls.length, x: x * C, y: y * C, w: C, h: C, hp: 3 }); }));
+    map.forEach((row, y) => [...row].forEach((c, x) => { if (c !== '.') walls.push({ i: walls.length, x: x * C, y: y * C, w: C, h: C, hp: c === '@' ? STEEL : 3 }); }));
     const SP = [[60, 60], [1540, 840], [1540, 60], [60, 840], [800, 60], [800, 840], [60, 450], [1540, 450]];
     const spawn = (p, first) => {
       const s = first ? SP[p.i] : [...SP].sort((a, b) => Math.min(...g.P.filter((q) => q !== p && !(q.dead > 0)).map((q) => Math.hypot(q.x - b[0], q.y - b[1])), 9e9) - Math.min(...g.P.filter((q) => q !== p && !(q.dead > 0)).map((q) => Math.hypot(q.x - a[0], q.y - a[1])), 9e9))[0];
@@ -40,7 +43,7 @@ export default {
         for (const b of bullets) {
           b.life -= dt; const px = b.x, py = b.y; b.x += b.vx * dt; b.y += b.vy * dt;
           if (b.x < b.r || b.x > 1600 - b.r) { b.vx *= -1; b.n--; } if (b.y < b.r || b.y > 900 - b.r) { b.vy *= -1; b.n--; }
-          for (const w of live) if (w.hp > 0 && circleRect(b, w, 1)) { w.hp -= b.r > 15 ? 3 : 1; b.n--; w.ch = 1; g.fx(w.hp > 0 ? 'tick' : 'break', w.x + 50, w.y + 50); break; }
+          for (const w of live) if (w.hp > 0 && circleRect(b, w, 1)) { if (w.hp < STEEL) { w.hp -= b.r > 15 ? 3 : 1; w.ch = 1; } b.n--; g.fx(w.hp > 0 ? 'tick' : 'break', w.x + 50, w.y + 50); break; }
           for (const p of g.P) {
             if (p === b.o || p.dead > 0 || p.inv || segDist(p.x, p.y, [px, py, b.x, b.y]) > p.r + b.r) continue;
             b.life = 0; p.hp -= b.r > 15 ? 2 : 1; p.vx += b.vx * 0.85; p.vy += b.vy * 0.85; g.buzz(p, 80);

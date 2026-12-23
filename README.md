@@ -28,7 +28,7 @@ Ezek szabadon keverhetők. A rajzos játékokban gépen egérrel, vagy a kurzort
 |---|---|
 | **Perem** | Lökd le a többieket a jégről. A tábla közben egyre kisebb. |
 | **Kiütés** | Minél sérültebb az ellenfél, annál messzebb repül az ütéstől. 100% a legtöbb. A falról el lehet rugaszkodni. |
-| **Tűzpárbaj** | Három találat, és vége. A fedezékek széttörnek, a lövedék egyszer lepattan. |
+| **Tűzpárbaj** | Három találat, és vége. A világos fedezékek széttörnek, az acél megmarad, a lövedék egyszer lepattan. |
 | **Detonátor** | Ketyeg. Érj hozzá valakihez, és add tovább, mielőtt nálad robban. |
 | **Nagydíj** | 3-4 kör. Arra mész, amerre a kart húzod. A turbó visszatölt, az olaj megpörget. Annyi sáv van, ahány versenyző (2-4). |
 | **Terep** | Rajzolj kereket, és indulj. Ha elakadsz, rajzolj másikat menet közben. |
@@ -40,8 +40,8 @@ Ezek szabadon keverhetők. A rajzos játékokban gépen egérrel, vagy a kurzort
 | Együtt | |
 |---|---|
 | **Ostrom** | Védjétek meg a magot 5 hullámon át! Állj az elesett társad mellé, és feléled. |
-| **Lánc** | Össze vagytok kötve. Érjetek fel, mielőtt elér az izzó mélység. A kapaszkodó megtartja a többieket. |
-| **Mérnökök** | Mindenki a képernyő egy sávját kapja. Rajzoljatok síneket, és vezessétek célba a golyókat. |
+| **Lánc** | Egy láncon lógtok, alattatok emelkedik az izzó mélység. A Fogás megtart a talajon, a levegőben megmarkolja a peremet vagy a gyűrűt, és felhúzhatod vele a társad. Nyolc akadályszakasz, mindig más sorrendben. |
+| **Mérnökök** | Mindenki a képernyő egy sávját kapja. Rajzoljatok síneket, és vezessétek célba a golyókat. Tizenkét pálya, játszmánként öt. |
 
 **Kupa:** öt sorsolt versenymód, a helyezések pontot érnek.
 
