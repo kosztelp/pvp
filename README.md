@@ -30,7 +30,7 @@ Ezek szabadon keverhetők. A rajzos játékokban gépen egérrel, vagy a kurzort
 | **Kiütés** | Minél sérültebb az ellenfél, annál messzebb repül az ütéstől. Üsd le a tetőről. |
 | **Tűzpárbaj** | Három találat, és vége. A fedezékek széttörnek, a lövedék egyszer lepattan. |
 | **Detonátor** | Ketyeg. Érj hozzá valakihez, és add tovább, mielőtt nálad robban. |
-| **Nagydíj** | 4 kör. Arra mész, amerre a kart húzod. A turbó visszatölt, az olaj megpörget. |
+| **Nagydíj** | 4 kör. Arra mész, amerre a kart húzod. A turbó visszatölt, az olaj megpörget. Annyi sáv van, ahány versenyző (2-4). |
 | **Terep** | Rajzolj kereket, és indulj. Ha elakadsz, rajzolj másikat menet közben. |
 | **Fénycsík** | Fényt húzol magad után, ami csak ugráskor szakad meg. Ne menj neki semminek, szorult helyzetben ugorj. |
 | **Terület** | Foglald el a padlót a saját színeddel. A végén a legnagyobb terület nyer. |
