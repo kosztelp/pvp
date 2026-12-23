@@ -27,7 +27,7 @@ Ezek szabadon keverhetők. A rajzos játékokban gépen egérrel, vagy a kurzort
 | Egymás ellen | |
 |---|---|
 | **Perem** | Lökd le a többieket a jégről. A tábla közben egyre kisebb. |
-| **Kiütés** | Minél sérültebb az ellenfél, annál messzebb repül az ütéstől. Üsd le a tetőről. |
+| **Kiütés** | Minél sérültebb az ellenfél, annál messzebb repül az ütéstől. 100% a legtöbb. A falról el lehet rugaszkodni. |
 | **Tűzpárbaj** | Három találat, és vége. A fedezékek széttörnek, a lövedék egyszer lepattan. |
 | **Detonátor** | Ketyeg. Érj hozzá valakihez, és add tovább, mielőtt nálad robban. |
 | **Nagydíj** | 3-4 kör. Arra mész, amerre a kart húzod. A turbó visszatölt, az olaj megpörget. Annyi sáv van, ahány versenyző (2-4). |
