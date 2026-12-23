@@ -1,4 +1,5 @@
 import { keepAwake } from './awake.js';
+import { zoom, noZoom } from './zoom.js';
 import { RENDER, beginFrame, setArt, avatar, text, blackout, forget } from './render.js';
 import { COLORS, randomArt } from './art.js';
 import { sfx, setMood, toggleSound, soundOn, setVolume } from './audio.js';
@@ -223,13 +224,14 @@ function touchUi() {
 {
   const z = $('#tz'), b = $('#tbase'), k = $('#tknob'), t = local.touch; let id = null, ox, oy;
   const set = (x, y) => { t.x = x; t.y = y; k.style.transform = `translate(${x * 42}px,${y * 42}px)`; };
-  z.addEventListener('pointerdown', (e) => { if (id !== null) return; id = e.pointerId; z.setPointerCapture(id); ox = e.clientX; oy = e.clientY; b.style.left = `${ox}px`; b.style.top = `${oy}px`; e.preventDefault(); });
-  z.addEventListener('pointermove', (e) => { if (e.pointerId !== id) return; let x = (e.clientX - ox) / 48, y = (e.clientY - oy) / 48; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } set(l < 0.15 ? 0 : x, l < 0.15 ? 0 : y); });
+  z.addEventListener('pointerdown', (e) => { if (id !== null) return; id = e.pointerId; z.setPointerCapture(id); ox = e.clientX; oy = e.clientY; const q = z.offsetParent.getBoundingClientRect(); b.style.left = `${(ox - q.left) / zoom.k}px`; b.style.top = `${(oy - q.top) / zoom.k}px`; e.preventDefault(); });
+  z.addEventListener('pointermove', (e) => { if (e.pointerId !== id) return; let x = (e.clientX - ox) / 48 / zoom.k, y = (e.clientY - oy) / 48 / zoom.k; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } set(l < 0.15 ? 0 : x, l < 0.15 ? 0 : y); });
   const up = (e) => { if (e.pointerId !== id) return; id = null; set(0, 0); b.style.left = b.style.top = ''; }; for (const v of ['pointerup', 'pointercancel', 'lostpointercapture']) z.addEventListener(v, up);
   for (const [q, n] of [['#ta', 'a'], ['#tb', 'b']]) { const e = $(q); e.addEventListener('pointerdown', (v) => { e.setPointerCapture(v.pointerId); t[n] = 1; e.classList.add('on'); v.preventDefault(); }); for (const v of ['pointerup', 'pointercancel', 'lostpointercapture']) e.addEventListener(v, () => { t[n] = 0; e.classList.remove('on'); }); }
 }
 addEventListener('contextmenu', (e) => { if (e.target.closest?.('#touch, #cv')) e.preventDefault(); });
 $('#phone button').onclick = () => { $('#phone').hidden = true; setFull(true); boot(); };
 if (phoneScreen && !guest) $('#phone').hidden = false; else boot();
+if (matchMedia('(pointer: coarse)').matches) noZoom();
 keepAwake(); // telefonról játszva a gép tétlennek hiszi magát, ne sötétüljön el
 requestAnimationFrame(loop);

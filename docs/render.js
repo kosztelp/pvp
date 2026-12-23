@@ -92,6 +92,18 @@ function button(ctx, G, p) {
   const w = G.who(p.i), r = p.r, s = w && sprite(w.id, w.c); ctx.fillStyle = 'rgba(0,0,0,.42)'; ctx.beginPath(); ctx.arc(p.x + 7, p.y + 10, r, 0, TAU); ctx.fill(); ctx.imageSmoothingQuality = 'high'; ctx.drawImage(body(p.tm), p.x - r, p.y - r, r * 2, r * 2); if (s) { const z = r * 1.5; ctx.drawImage(s, p.x - z / 2, p.y - z / 2 - 1, z, z); }
 }
 
+/** Fénycsík jelei: [szín, név]. Kék: neked segít, sárga: a pályát éri, piros: a többieket sújtja. */
+const POWER = { shield: ['#7fe9ff', 'Pajzs'], ghost: ['#7fe9ff', 'Szellem'], erase: ['#ffd45a', 'Radír'], fat: ['#ffd45a', 'Vastag csík'], slow: ['#ff7a66', 'Lassítás'], dizzy: ['#ff7a66', 'Szédülés'] };
+function powerIcon(ctx, x, y, k) {
+  const c = POWER[k][0], line = (pts, w = 4) => { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.lineCap = ctx.lineJoin = 'round'; ctx.beginPath(); pts.forEach((q, i) => ctx[i ? 'lineTo' : 'moveTo'](x + q[0], y + q[1])); ctx.stroke(); }, b = 1 + Math.sin(now / 260 + x) * 0.05;
+  glow(ctx, x, y, 74, c, 0.55); poly(ctx, ngon(x, y, 29 * b, 6, Math.PI / 6), { fill: '#0a0f1c', stroke: c, w: 3 });
+  if (k === 'shield') line([[0, -14], [12, -9], [10, 6], [0, 15], [-10, 6], [-12, -9], [0, -14]]);
+  else if (k === 'ghost') { line([[-10, 13], [-10, -4], [-6, -12], [0, -14], [6, -12], [10, -4], [10, 13], [5, 8], [0, 13], [-5, 8], [-10, 13]], 3.5); disc(ctx, x - 4, y - 3, 2, { fill: c }); disc(ctx, x + 4, y - 3, 2, { fill: c }); }
+  else if (k === 'erase') { line([[-13, 5], [2, -10], [12, 0], [-1, 13], [-7, 13], [-13, 5]], 3.5); line([[-5, -3], [5, 7]], 3); }
+  else if (k === 'fat') line([[-10, 6], [10, -6]], 13);
+  else if (k === 'slow') { line([[-9, -13], [9, -13], [-9, 13], [9, 13], [-9, -13]], 3.5); }
+  else { ctx.strokeStyle = c; ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.beginPath(); for (let i = 0; i <= 30; i++) { const a = i * 0.42 + now / 300, r = 1 + i * 0.44; ctx[i ? 'lineTo' : 'moveTo'](x + Math.cos(a) * r, y + Math.sin(a) * r); } ctx.stroke(); }
+}
 /** Gombfoci: a gomb szélén kis fehér nyíl mutatja, merre lő a játékos. */
 function shotArrow(ctx, p) {
   const c = Math.cos(p.a), s = Math.sin(p.a), k = p.r + 32, h = 24, w = 10, x = p.x + c * (k - h), y = p.y + s * (k - h);
@@ -160,11 +172,13 @@ export const RENDER = {
       }
     },
   },
-  curve: { init(d, G) { this.c = layer(); this.g = layer(); this.e = {}; for (const s of d.all) this.ln(s, G); },
+  curve: { init(d, G) { this.pop = []; this.c = layer(); this.g = layer(); this.e = {}; for (const s of d.all) this.ln(s, G); },
     /** A pontokon át lágy görbe megy: felezőponttól felezőpontig, a törés a kontrollpont. `e` a megrajzolt vég: [felező, utolsó pont]. */
-    ln([i, a, b, c, d], G) { const o = this.e[i], cut = o && (o[2] !== a || o[3] !== b), m = (a + c) / 2, n = (b + d) / 2, [x0, y0] = o && !cut ? o : [a, b]; for (const [x, w] of [[this.g, 34], [this.c, 9]]) { x.lineCap = 'round'; x.strokeStyle = G.col(i); x.lineWidth = w; x.beginPath(); if (cut) { x.moveTo(o[0], o[1]); x.lineTo(o[2], o[3]); } x.moveTo(x0, y0); x.quadraticCurveTo(a, b, m, n); x.stroke(); } this.e[i] = [m, n, c, d]; },
-    snap(s, G) { if (s.cl) { this.c.clearRect(0, 0, W, H); this.g.clearRect(0, 0, W, H); this.e = {}; } for (const l of s.n) this.ln(l, G); }, draw(ctx, G, s) {
-    floor(ctx, '#060914', '#16203f', '#8fa8ff', 0.09, 11); ctx.globalAlpha = 0.17; ctx.drawImage(this.g.canvas, 0, 0); ctx.globalAlpha = 1; ctx.drawImage(this.c.canvas, 0, 0); for (const p of s.p) { const e = this.e[p.i]; if (!e) continue; ctx.lineCap = 'round'; ctx.strokeStyle = G.col(p.i); ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(e[0], e[1]); const end = p.d || p.j; ctx.lineTo(end ? e[2] : p.x, end ? e[3] : p.y); ctx.stroke(); } ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = 4; ctx.strokeRect(10, 10, 1580, 880); for (const p of s.p) if (!p.d) { { glow(ctx, p.x, p.y, 60, G.col(p.i), 0.8); char(ctx, G, p, p.j ? 24 : 14, { still: 1 }); } if (p.jr && !p.d) disc(ctx, p.x, p.y, 24, { stroke: rgba(G.col(p.i), 0.6), w: 2 }); }
+    ln([i, a, b, c, d, f], G) { const o = this.e[i], cut = o && (o[2] !== a || o[3] !== b), m = (a + c) / 2, n = (b + d) / 2, [x0, y0] = o && !cut ? o : [a, b]; for (const [x, w] of f ? [[this.g, 58], [this.c, 27]] : [[this.g, 34], [this.c, 9]]) { x.lineCap = 'round'; x.strokeStyle = G.col(i); x.lineWidth = w; x.beginPath(); if (cut) { x.moveTo(o[0], o[1]); x.lineTo(o[2], o[3]); } x.moveTo(x0, y0); x.quadraticCurveTo(a, b, m, n); x.stroke(); } this.e[i] = [m, n, c, d]; },
+    snap(s, G) { if (s.cl) { this.c.clearRect(0, 0, W, H); this.g.clearRect(0, 0, W, H); this.e = {}; } for (const l of s.n) this.ln(l, G); for (const q of s.got) this.pop.push([...q, now]); }, draw(ctx, G, s) {
+    floor(ctx, '#060914', '#16203f', '#8fa8ff', 0.09, 11); ctx.globalAlpha = 0.17; ctx.drawImage(this.g.canvas, 0, 0); ctx.globalAlpha = 1; ctx.drawImage(this.c.canvas, 0, 0); for (const p of s.p) { const e = this.e[p.i]; if (!e) continue; ctx.lineCap = 'round'; ctx.strokeStyle = G.col(p.i); ctx.lineWidth = p.u & 4 ? 27 : 9; ctx.beginPath(); ctx.moveTo(e[0], e[1]); const end = p.d || p.j; ctx.lineTo(end ? e[2] : p.x, end ? e[3] : p.y); ctx.stroke(); } ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = 4; ctx.strokeRect(10, 10, 1580, 880); for (const [x, y, k] of s.it) powerIcon(ctx, x, y, k);
+    for (const p of s.p) if (!p.d) { { glow(ctx, p.x, p.y, 60, G.col(p.i), 0.8); if (p.u & 2) ctx.globalAlpha = 0.45 + Math.sin(now / 60) * 0.15; char(ctx, G, p, p.j ? 24 : 14, { still: 1 }); ctx.globalAlpha = 1; if (p.u & 1) disc(ctx, p.x, p.y, 31, { stroke: '#7fe9ff', w: 5 }); if (p.u & 24) for (let k = 0; k < 3; k++) { const a = now / (p.u & 16 ? 130 : 500) + k * 2.1; disc(ctx, p.x + Math.cos(a) * 34, p.y + Math.sin(a) * 34, 5, { fill: p.u & 16 ? '#ffd45a' : '#9fc4ff' }); } } if (p.jr && !p.d) disc(ctx, p.x, p.y, 24, { stroke: rgba(G.col(p.i), 0.6), w: 2 }); }
+    this.pop = this.pop.filter((q) => now - q[4] < 1300); for (const [i, k, x, y, t] of this.pop) { const a = (now - t) / 1300; ctx.globalAlpha = Math.min(1, 2.5 - a * 2.5); text(ctx, POWER[k][1], Math.max(140, Math.min(1460, x)), Math.max(60, y - 44 - a * 34), 38, { c: G.col(i) }); ctx.globalAlpha = 1; }
   } },
   paint: { init(d, G) { const c = (this.c = layer()); floor(c, '#b9bdb8', '#dcdfd9', '#0a0d13', 0.09, 2); d.grid.forEach((v, i) => { if (v >= 0) { c.fillStyle = G.col(v); c.fillRect((i % 80) * 20, Math.floor(i / 80) * 20, 21, 21); } }); },
     snap(s, G) { const c = this.c; for (const [i, x, y, r] of s.sp) { c.fillStyle = mixHex(G.col(i), '#0a0d13', 0.08); c.beginPath(); if (r < 100) c.arc(x, y, r, 0, TAU); else for (let k = 0; k < 60; k++) { const a = (k / 60) * TAU, q = r * (k % 3 ? 0.95 : 1 + Math.abs(hash(k, x, y)) * 0.5); c.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } c.fill(); } }, draw(ctx, G, s) { ctx.drawImage(this.c.canvas, 0, 0); for (const p of byY(s.p)) { if (p.c) disc(ctx, p.x, p.y - 4, 55, { stroke: 'rgba(10,13,19,.65)', w: 3 }); char(ctx, G, p, 38, { day: 1, rot: p.st ? now / 90 : 0 }); } } },

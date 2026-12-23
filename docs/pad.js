@@ -2,6 +2,7 @@ import { drawArt, strokeLines, COLORS } from './art.js';
 import { makeEditor, sketch, far } from './editor.js';
 import { dial, cleanCode } from './net.js';
 import { keepAwake } from './awake.js';
+import { zoom, noZoom } from './zoom.js';
 const $ = (s) => document.querySelector(s), load = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* privát mód */ } };
 const show = (id) => ['link', 'enter', 'edit', 'pad'].forEach((k) => ($(`#${k}`).hidden = k !== id));
 let ws, code = cleanCode(new URLSearchParams(location.search).get('szoba')), color = 0, me = null, st = null, games = [], pad = null, stop = false, wantJoin = false;
@@ -74,8 +75,8 @@ function push(force) { const s = JSON.stringify({ m: 'in', x: Math.round(inp.x *
 setInterval(() => { if ($('#stick').hidden) return; if (performance.now() - sentAt > 180 && (inp.x || inp.y || inp.a || inp.b)) push(true); else push(); }, 33);
 const zone = $('#zone'), base = $('#base'), knob = $('#knob'); let sid = null, ox = 0, oy = 0;
 const setKnob = () => (knob.style.transform = `translate(${inp.x * 55}px,${inp.y * 55}px)`), home = () => { base.style.left = '50%'; base.style.top = '56%'; };
-zone.addEventListener('pointerdown', (e) => { if (sid !== null) return; sid = e.pointerId; zone.setPointerCapture(sid); const r = zone.getBoundingClientRect(); ox = e.clientX; oy = e.clientY; base.style.left = `${ox - r.left}px`; base.style.top = `${oy - r.top}px`; e.preventDefault(); });
-zone.addEventListener('pointermove', (e) => { if (e.pointerId !== sid) return; let x = (e.clientX - ox) / 58, y = (e.clientY - oy) / 58; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } if (l < 0.14) x = y = 0; inp.x = x; inp.y = y; setKnob(); });
+zone.addEventListener('pointerdown', (e) => { if (sid !== null) return; sid = e.pointerId; zone.setPointerCapture(sid); const r = zone.getBoundingClientRect(); ox = e.clientX; oy = e.clientY; base.style.left = `${(ox - r.left) / zoom.k}px`; base.style.top = `${(oy - r.top) / zoom.k}px`; e.preventDefault(); });
+zone.addEventListener('pointermove', (e) => { if (e.pointerId !== sid) return; let x = (e.clientX - ox) / 58 / zoom.k, y = (e.clientY - oy) / 58 / zoom.k; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } if (l < 0.14) x = y = 0; inp.x = x; inp.y = y; setKnob(); });
 const lift = (e) => { if (e.pointerId !== sid) return; sid = null; inp.x = inp.y = 0; setKnob(); home(); push(); }; zone.addEventListener('pointerup', lift); zone.addEventListener('pointercancel', lift);
 for (const k of ['a', 'b']) { const b = $(`#${k.toUpperCase()}`), set = (v) => { inp[k] = v; b.classList.toggle('on', !!v); push(); }; b.addEventListener('pointerdown', (e) => { b.setPointerCapture(e.pointerId); set(1); e.preventDefault(); }); for (const ev of ['pointerup', 'pointercancel']) b.addEventListener(ev, () => set(0)); }
 function release() { sid = null; Object.assign(inp, { x: 0, y: 0, a: 0, b: 0 }); keys.clear(); setKnob(); home(); $('#A').classList.remove('on'); $('#B').classList.remove('on'); push(); }
@@ -128,7 +129,7 @@ sketch(dc, { w: () => dim[0], h: () => dim[1],
   end() { if (!live) return; const l = live; live = null; if (pad.kind === 'wheel') { if (l.length >= 6) { lines = [l]; send({ m: 'wheel', l }); } } else if (pad.kind === 'memo') { lines.push(l); sendMemo(); } else if (l.length >= 4) { lines = [...lines, l]; send({ m: 'line', l }); } redraw(); } });
 $('#du').onclick = () => { if (pad.kind === 'strip') return send({ m: 'undo' }); if (!pad.on) return; lines.pop(); sendMemo(); redraw(); };
 $('#dx').onclick = () => { if (pad.kind === 'strip') return send({ m: 'clear' }); if (!pad.on) return; lines = []; send({ m: 'draw', l: [] }); redraw(); };
-document.addEventListener('contextmenu', (e) => e.preventDefault()); document.addEventListener('gesturestart', (e) => e.preventDefault());
+document.addEventListener('contextmenu', (e) => e.preventDefault());
 if (code) connect(); else enter();
-keepAwake();
+keepAwake(); noZoom();
 $('#full').hidden = !document.fullscreenEnabled; $('#full').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen({ navigationUI: 'hide' })).catch(() => {});

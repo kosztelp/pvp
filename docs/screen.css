@@ -1,4 +1,4 @@
-html { overflow: hidden; }
+html { overflow: hidden; touch-action: pan-x pan-y; }
 body { overflow: hidden; }
 #view { position: fixed; inset: 0; overflow: hidden; }
 #amb { position: fixed; inset: -6vmax; width: calc(100% + 12vmax); height: calc(100% + 12vmax); opacity: .55; }

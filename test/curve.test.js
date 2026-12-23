@@ -16,3 +16,13 @@ test('Fénycsík: a kar remegése nem töri meg a vonalat', () => {
   for (let i = 0; i < 90; i++) { const e = i % 2 ? 0.12 : -0.12; g.input(1, { x: Math.cos(e), y: Math.sin(e) }); g.step(1 / 60); for (const [k, a, b, x, y] of g.snap().n) if (k === 0) hs.push(Math.atan2(y - b, x - a)); }
   assert.ok(hs.length > 20); assert.ok(hs.every((h) => Math.abs(h) < 0.05), `${Math.max(...hs.map(Math.abs))}`);
 });
+const solo = () => { const g = new Match(byId.curve, [{ id: 1 }, { id: 2 }, { id: 3 }]); for (let i = 0; i < 25; i++) { g.step(1 / 60); g.snap(); } g.P.forEach((p, i) => Object.assign(p, { x: 300, y: 200 + i * 250, dir: 0, lx: null })); return g; };
+const give = (g, k) => { const [p] = g.P; for (let i = 0; i < 60 * 4 && !g.snap().it.length; i++) { g.P.forEach((q, j) => Object.assign(q, { x: 300 + (i % 60), y: 200 + j * 250, dir: 0, lx: null, ghost: 1, over: 0 })); g.step(1 / 60); } return p; };
+test('Fénycsík: megjelennek a jelek, és felvehetők', () => {
+  const seen = new Set(); for (let r = 0; r < 60 && seen.size < 6; r++) { const g = solo(), p = give(g), it = g.snap().it[0]; assert.ok(it); Object.assign(p, { x: it[0], y: it[1], lx: null, ghost: 1 }); g.step(1 / 60); const s = g.snap(); assert.equal(s.got[0][1], it[2]); seen.add(it[2]); const u = s.p.map((q) => q.u);
+    if (it[2] === 'shield') assert.ok(u[0] & 1); if (it[2] === 'fat') assert.ok(u[0] & 4); if (it[2] === 'slow') assert.ok(!(u[0] & 8) && u[1] & 8 && u[2] & 8); if (it[2] === 'dizzy') assert.ok(!(u[0] & 16) && u[1] & 16); if (it[2] === 'erase') assert.ok(s.cl); }
+  assert.equal(seen.size, 6);
+});
+test('Fénycsík: a pajzs egyszer megvéd a faltól, másodszor már nem', () => {
+  const g = solo(), [p] = g.P; Object.assign(p, { x: 40, y: 450, dir: Math.PI, shield: 1, lx: null }); for (let i = 0; i < 20; i++) g.step(1 / 60); assert.equal(p.out, 0); assert.ok(Math.cos(p.dir) > 0.9); assert.equal(p.shield, 0); Object.assign(p, { x: 40, dir: Math.PI }); for (let i = 0; i < 20; i++) g.step(1 / 60); assert.equal(p.out, 1);
+});
