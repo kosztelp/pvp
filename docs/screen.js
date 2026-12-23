@@ -1,3 +1,4 @@
+import { keepAwake } from './awake.js';
 import { RENDER, beginFrame, setArt, avatar, text, blackout, forget } from './render.js';
 import { COLORS, randomArt } from './art.js';
 import { sfx, setMood, toggleSound, soundOn, setVolume } from './audio.js';
@@ -230,4 +231,5 @@ function touchUi() {
 addEventListener('contextmenu', (e) => { if (e.target.closest?.('#touch, #cv')) e.preventDefault(); });
 $('#phone button').onclick = () => { $('#phone').hidden = true; setFull(true); boot(); };
 if (phoneScreen && !guest) $('#phone').hidden = false; else boot();
+keepAwake(); // telefonról játszva a gép tétlennek hiszi magát, ne sötétüljön el
 requestAnimationFrame(loop);

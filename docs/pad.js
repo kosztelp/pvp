@@ -1,6 +1,7 @@
 import { drawArt, strokeLines, COLORS } from './art.js';
 import { makeEditor, sketch, far } from './editor.js';
 import { dial, cleanCode } from './net.js';
+import { keepAwake } from './awake.js';
 const $ = (s) => document.querySelector(s), load = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* privát mód */ } };
 const show = (id) => ['link', 'enter', 'edit', 'pad'].forEach((k) => ($(`#${k}`).hidden = k !== id));
 let ws, code = cleanCode(new URLSearchParams(location.search).get('szoba')), color = 0, me = null, st = null, games = [], pad = null, stop = false, wantJoin = false;
@@ -129,5 +130,5 @@ $('#du').onclick = () => { if (pad.kind === 'strip') return send({ m: 'undo' });
 $('#dx').onclick = () => { if (pad.kind === 'strip') return send({ m: 'clear' }); if (!pad.on) return; lines = []; send({ m: 'draw', l: [] }); redraw(); };
 document.addEventListener('contextmenu', (e) => e.preventDefault()); document.addEventListener('gesturestart', (e) => e.preventDefault());
 if (code) connect(); else enter();
-const awake = () => { if (document.visibilityState === 'visible') navigator.wakeLock?.request('screen').catch(() => {}); }; addEventListener('pointerdown', awake, { once: true }); document.addEventListener('visibilitychange', awake);
+keepAwake();
 $('#full').hidden = !document.fullscreenEnabled; $('#full').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen({ navigationUI: 'hide' })).catch(() => {});

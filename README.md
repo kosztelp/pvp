@@ -71,6 +71,7 @@ A játék a nagy képernyő böngészőjében fut, a telefonok WebRTC-vel közve
 - ha a közvetítő nem elérhető, a telefonok nem tudnak belépni (a `docs/config.js`-ben saját PeerServer is megadható),
 - ugyanazon a wifin a legbiztosabb; vendégwifi, szigorú céges hálózat vagy VPN megakadályozhatja (a telefon ilyenkor kiírja, mit lehet tenni, és hogy milyen útvonalat talált),
 - a szoba addig él, amíg a nagy képernyőn nyitva és **előtérben** van a játék lapja.
+- játék közben a képernyő nem sötétül el (Wake Lock); akkumulátoros gépen az energiatakarékos mód ezt letilthatja.
 
 Tartalék út (TURN) jelenleg nincs beállítva, mert a PeerJS ingyenes szerverei megszűntek. Ha a telefon mobilnetről vagy elszigetelt hálózatról jönne, a `docs/config.js` `TURN` listájába kell egy működő szerver.
 
