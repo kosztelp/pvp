@@ -69,7 +69,7 @@ A játék a nagy képernyő böngészőjében fut, a telefonok WebRTC-vel közve
 
 - telefonos csatlakozáshoz **internet kell**, billentyűzettel és kontrollerrel a betöltött oldal nélküle is megy,
 - ha a közvetítő nem elérhető, a telefonok nem tudnak belépni (a `docs/config.js`-ben saját PeerServer is megadható),
-- ugyanazon a wifin a legbiztosabb; vendégwifi, szigorú céges hálózat vagy VPN megakadályozhatja (a telefon ilyenkor kiírja, mit lehet tenni, és hogy milyen útvonalat talált),
+- ugyanazon a wifin a legbiztosabb; iPhone-on a Chrome-nak külön engedély kell hozzá (Beállítások, Adatvédelem és biztonság, Helyi hálózat), a Safarinak nem; vendégwifi, szigorú céges hálózat vagy VPN is megakadályozhatja (a telefon ilyenkor kiírja, mit lehet tenni, és hogy milyen útvonalat talált),
 - a szoba addig él, amíg a nagy képernyőn nyitva és **előtérben** van a játék lapja.
 - játék közben a képernyő nem sötétül el (Wake Lock); akkumulátoros gépen az energiatakarékos mód ezt letilthatja.
 

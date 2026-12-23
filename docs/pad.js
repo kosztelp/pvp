@@ -11,13 +11,16 @@ const token = () => load(`fl-t-${code}`), send = (m) => ws?.readyState === 1 && 
 
 let tries = 0, since = 0, last = null;
 const WHY = { lassú: 'Nem sikerült kapcsolódni. Legyetek egy wifin, és kapcsold ki a VPN-t!', jelzo: 'Nincs internet, vagy nem érhető el a közvetítő. Újrapróbálom…', böngésző: 'Ez a böngésző nem tud így csatlakozni. Próbáld Chrome-mal vagy Safarival!' };
+/** A telefonok alkalmazásonként engedik a helyi hálózat elérését. iPhone-on a Safari ezt nem kéri, a többi böngésző igen; tiltva a kapcsolat szó nélkül elakad. */
+const UA = navigator.userAgent, IOS = /iPhone|iPad|iPod/.test(UA), APP = /CriOS/.test(UA) ? 'Chrome' : /FxiOS/.test(UA) ? 'Firefox' : /EdgiOS/.test(UA) ? 'Edge' : /Android/.test(UA) ? (/SamsungBrowser/.test(UA) ? 'Samsung Internet' : /Firefox/.test(UA) ? 'Firefox' : /EdgA/.test(UA) ? 'Edge' : 'Chrome') : '';
+const PERM = !APP ? [] : IOS ? [`Engedd a ${APP}-ot a helyi hálózatra: Beállítások, Adatvédelem és biztonság, Helyi hálózat, ${APP} be. Utána zárd be és nyisd meg újra.`, 'Gyorsabb megoldás: nyisd meg ezt a linket Safariban.'] : [`Nézd meg a telefon beállításaiban: Alkalmazások, ${APP}, Engedélyek. Ha van ott „Közeli eszközök”, engedélyezd.`, 'Ha a böngésző a helyi hálózat eléréséről kérdez, engedd meg.'];
 const net = (t) => { $('#net').hidden = !t; $('#net').textContent = t || ''; };
 /** Belépés előtti várakozás: mindig látszik, hol tart, és ha elakadt, mit lehet tenni. */
 function linkInfo() {
   if ($('#link').hidden || stop) return; const sec = (Date.now() - since) / 1000, bad = sec > 7 || tries > 0, w = ws?.readyState === 0 ? ws : last, tv = w?.step === 'kepernyo';
   $('#lt').textContent = bad ? (tv ? 'Nem találom az utat a nagy képernyőhöz' : 'Nem érem el az internetet') : 'Kapcsolódás'; $('#ls').textContent = `${code} szoba. ${bad ? 'Közben tovább próbálkozom.' : 'Pár másodperc.'}`;
-  $('#lh').hidden = !bad; $('#lh').replaceChildren(...(tv ? ['Csatlakozz ugyanarra a wifire, amin a nagy képernyő van.', 'Kapcsold ki a VPN-t és az adatforgalom-csökkentőt.', 'Vendégwifi nem jó: ott az eszközök nem látják egymást.', 'Ha így sem megy, oszd meg az egyik telefon netjét, és mindenki arra csatlakozzon, a nagy képernyő is.'] : ['Nézd meg, van-e internet a telefonon.', 'Kapcsold ki a VPN-t és a reklámszűrőt.', 'Próbáld a másik hálózaton: wifi helyett mobilnet, vagy fordítva.']).map((t) => { const l = document.createElement('li'); l.textContent = t; return l; }));
-  $('#lb').hidden = !bad; const f = (k) => (w?.paths.has(k) ? 'van' : 'nincs'); $('#ld').textContent = bad && tv ? `Helyi út: ${f('host')}, internetes: ${f('srflx')}${w?.paths.has('relay') ? ', tartalék: van' : ''}` : '';
+  $('#lh').hidden = !bad; $('#lh').replaceChildren(...(tv ? [...PERM, 'Csatlakozz ugyanarra a wifire, amin a nagy képernyő van.', 'Kapcsold ki a VPN-t és az adatforgalom-csökkentőt.', 'Vendégwifi nem jó: ott az eszközök nem látják egymást.', 'Ha így sem megy, oszd meg az egyik telefon netjét, és mindenki arra csatlakozzon, a nagy képernyő is.'].filter((_, i) => !(IOS && APP && (i === 3 || i === 4))) : ['Nézd meg, van-e internet a telefonon.', 'Kapcsold ki a VPN-t és a reklámszűrőt.', 'Próbáld a másik hálózaton: wifi helyett mobilnet, vagy fordítva.']).map((t) => { const l = document.createElement('li'); l.textContent = t; return l; }));
+  $('#lb').hidden = !bad; $('#lc').hidden = !(bad && tv && IOS && APP); const f = (k) => (w?.paths.has(k) ? 'van' : 'nincs'); $('#ld').textContent = bad && tv ? `Helyi út: ${f('host')}, internetes: ${f('srflx')}${w?.paths.has('relay') ? ', tartalék: van' : ''}` : '';
 }
 setInterval(linkInfo, 500);
 function connect() {
@@ -34,6 +37,7 @@ function on(m) {
   else if (m.m === 'bye') { stop = true; if (me) net(m.why); else { show('link'); $('#lt').textContent = m.why; $('#ls').textContent = ''; $('#lh').hidden = true; $('#link').classList.add('done'); } }
 }
 $('#lb').onclick = () => { tries = 0; $('#link').hidden = true; const w = ws; ws = null; w?.close(); connect(); };
+$('#lc').onclick = async () => { const u = new URL(`play.html?szoba=${code}`, location.href).href; try { await navigator.clipboard.writeText(u); $('#lc').textContent = 'Kimásolva, illeszd be Safariba'; } catch { prompt('Másold ki ezt a linket:', u); } };
 function enter(err = '') { show('enter'); $('#enter .err').textContent = err; }
 $('#enter form').onsubmit = (e) => { e.preventDefault(); code = cleanCode($('#code').value); if (code.length !== 4) return enter('A kód négy betűből áll.'); $('#enter .err').textContent = ''; tries = 0; connect(); };
 
@@ -140,4 +144,7 @@ $('#dx').onclick = () => { if (pad.kind === 'strip') return send({ m: 'clear' })
 document.addEventListener('contextmenu', (e) => e.preventDefault());
 if (code) connect(); else enter();
 keepAwake(); noZoom();
+// Elforgatott nézet: álló, lezárt forgatású telefonon is fekvő a kontroller, és a böngésző sávjai oldalra kerülnek.
+const turned = window.top !== window, tall = matchMedia('(orientation: portrait) and (pointer: coarse)'), turnUi = () => { $('#turn').hidden = !turned && !tall.matches; const t = turned ? 'Vissza az álló nézetre' : 'Fektetett nézet: fordítsd oldalra a telefont'; $('#turn').title = t; $('#turn').setAttribute('aria-label', t); };
+tall.addEventListener('change', turnUi); turnUi(); $('#turn').onclick = () => { stop = true; ws?.close(); const p = `play.html?szoba=${code}`; if (turned) window.top.location.href = new URL(p, location.href).href; else location.href = `./turn.html#${p}`; };
 $('#full').hidden = !document.fullscreenEnabled; $('#full').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen({ navigationUI: 'hide' })).catch(() => {});

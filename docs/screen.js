@@ -230,8 +230,9 @@ function touchUi() {
   for (const [q, n] of [['#ta', 'a'], ['#tb', 'b']]) { const e = $(q); e.addEventListener('pointerdown', (v) => { e.setPointerCapture(v.pointerId); t[n] = 1; e.classList.add('on'); v.preventDefault(); }); for (const v of ['pointerup', 'pointercancel', 'lostpointercapture']) e.addEventListener(v, () => { t[n] = 0; e.classList.remove('on'); }); }
 }
 addEventListener('contextmenu', (e) => { if (e.target.closest?.('#touch, #cv')) e.preventDefault(); });
-$('#phone button').onclick = () => { $('#phone').hidden = true; setFull(true); boot(); };
-if (phoneScreen && !guest) $('#phone').hidden = false; else boot();
+$('#phone button').onclick = () => { if (matchMedia('(orientation: portrait)').matches && !document.fullscreenEnabled) return void (location.href = './turn.html#index.html?itt=1'); // iPhone: elforgatva több hely marad a képnek
+  $('#phone').hidden = true; setFull(true); boot(); };
+if (phoneScreen && !guest && !new URLSearchParams(location.search).has('itt')) $('#phone').hidden = false; else boot();
 if (matchMedia('(pointer: coarse)').matches) noZoom();
 keepAwake(); // telefonról játszva a gép tétlennek hiszi magát, ne sötétüljön el
 requestAnimationFrame(loop);
