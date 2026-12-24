@@ -1,8 +1,9 @@
+import { mapPicker } from '../lib.js';
 /** A Lánc pályái. Egy szakasz: h: hol van a következő pihenő, p: gerendák alulról felfelé [x a középtől, magasság a szakasz aljától, szélesség, extra].
     Extra: br: leomlik, mv: mozog [x-kitérés, y-kitérés, mp, fázis, 1 = körpályán], cv: futószalag, bo: trambulin, ic: jég, bl: ütemre eltűnik [mp, fázis].
     rings: kapaszkodók, pend: lengő golyó [x, felfüggesztés magassága, kar hossza, fázis], drop: jégcsap [x, magasság, esés hossza, fázis].
     Minden pálya az első szakaszával indul, a többi sorrendje és tükrözése véletlen. */
-const ic = { ic: 1 }, br = { br: 1 }, bo = { bo: 1 }, mv = (...a) => ({ mv: a }), bl = (f, T = 5.5) => ({ bl: [T, f] });
+const ic = { ic: 1 }, br = { br: 1 }, bo = { bo: 1 }, cv = (v) => ({ cv: v }), mv = (...a) => ({ mv: a }), bl = (f, T = 5.5) => ({ bl: [T, f] });
 export const MAPS = [
   { id: 'koho', name: 'Kohó', hint: 'Mindenből egy kicsi: leomló gerenda, futószalag, lengő golyó.', parts: [
     { h: 790, p: [[-380, 130, 240], [-60, 265, 240], [260, 400, 220], [540, 530, 200], [260, 660, 220]] },
@@ -54,12 +55,21 @@ export const MAPS = [
     { h: 770, p: [[380, 130, 280], [100, 250, 200, bl(0, 7)], [-160, 370, 200, bl(0.2, 7)], [-430, 500, 280], [-120, 640, 280]] },
     { h: 770, p: [[-330, 130, 280], [0, 190, 160, bo], [290, 430, 320], [0, 560, 220, bl(0.3)], [-290, 650, 300]], rings: [[60, 440]] },
   ] },
+  { id: 'dzsungel', name: 'Dzsungel', hint: 'Kevés az ág, sok az inda: a Fogással kapaszkodj a gyűrűkbe, és lendülj tovább.', parts: [
+    { h: 780, p: [[-380, 130, 280], [-20, 250, 220], [340, 370, 260], [0, 510, 240], [-350, 645, 280]], rings: [[-200, 350], [170, 480]] },
+    { h: 790, p: [[400, 130, 300], [70, 240, 160, br], [-300, 340, 280], [20, 470, 160, br], [340, 600, 260], [40, 690, 160]], rings: [[-110, 440], [200, 560]] },
+    { h: 780, p: [[-430, 130, 260], [-130, 235, 140], [170, 345, 140], [460, 460, 240], [180, 580, 180], [-150, 665, 240]], rings: [[20, 420], [310, 540]] },
+    { h: 770, p: [[330, 130, 280], [0, 255, 200, mv(120, 0, 6, 0)], [-370, 385, 280], [-40, 505, 180], [300, 640, 280]], rings: [[-190, 470], [130, 600]] },
+    { h: 790, p: [[-300, 130, 300], [60, 260, 180, br], [-280, 385, 220], [80, 515, 180, br], [-250, 655, 300]], rings: [[250, 345], [270, 600]] },
+    { h: 780, p: [[420, 130, 260], [110, 250, 190], [-190, 370, 190], [-480, 490, 220], [-170, 630, 300]], rings: [[-40, 480], [-330, 590]] },
+  ] },
+  { id: 'gyar', name: 'Szerelősor', hint: 'Futószalagok visznek hol jó, hol rossz irányba. A Fogás megállít rajtuk.', parts: [
+    { h: 780, p: [[-280, 130, 420, cv(120)], [240, 260, 420, cv(-120)], [-240, 390, 420, cv(120)], [240, 520, 420, cv(-120)], [-240, 650, 380]] },
+    { h: 790, p: [[340, 130, 320], [-20, 260, 420, cv(140)], [-420, 390, 280], [-40, 515, 300, cv(140)], [330, 660, 300]], pend: [[-20, 512, 196, 0]] },
+    { h: 790, p: [[-400, 130, 300], [-90, 300, 200, mv(0, 120, 6, 0.75)], [240, 440, 380, cv(-100)], [-130, 560, 240], [-430, 670, 260]] },
+    { h: 780, p: [[300, 130, 360, cv(-150)], [-100, 250, 300, cv(-90)], [-460, 380, 260], [-120, 510, 320, cv(150)], [280, 645, 320]] },
+    { h: 800, p: [[-330, 130, 340], [80, 260, 380, cv(90)], [440, 390, 260], [70, 530, 420, cv(-90)], [-330, 665, 300]], pend: [[70, 526, 196, 0.3], [70, 795, 200, 0.7]] },
+    { h: 770, p: [[380, 130, 300], [30, 250, 220, br], [-320, 370, 340, cv(110)], [40, 500, 220, br], [370, 635, 320]] },
+  ] },
 ];
-let bag = [], last = null;
-/** Játékonként más pálya: amíg mind sorra nem került, egyik sem ismétlődik. A főmenü bemutatója (csak botok) nem fogyaszt a sorból. */
-export function nextMap(real) {
-  if (!real) return MAPS[Math.floor(Math.random() * MAPS.length)];
-  if (!bag.length) { bag = [...MAPS].sort(() => Math.random() - 0.5); if (bag.at(-1) === last) bag.reverse(); }
-  return (last = bag.pop());
-}
-nextMap.left = () => bag.length;
+export const nextMap = mapPicker(MAPS);

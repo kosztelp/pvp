@@ -1,19 +1,25 @@
-import { moveTop, keepIn, circleRect, segDist, bump, unit, rand, pick, nearest, dist, angDiff, steer, clamp, R, R1, luck } from '../lib.js';
+import { moveTop, keepIn, circleRect, segDist, bump, unit, rand, about, mapPicker, pick, nearest, dist, angDiff, steer, clamp, R, R1, luck } from '../lib.js';
 const C = 100, SPEED = 470, LIFE = 2.7, TURN = 15; // a lövedék elől ki lehet térni
 const STEEL = 9;
 /** #: három találattól széttörik, @: acél, mindig megmarad. */
-const MAPS = [
-  ['................', '..@#........#@..', '..#..........#..', '......@..@......', '....#..##..#....', '......@..@......', '..#..........#..', '..@#........#@..', '................'],
-  ['................', '...@...##...@...', '...#........#...', '.....@#..#@.....', '..#..........#..', '.....@#..#@.....', '...#........#...', '...@...##...@...', '................'],
-  ['................', '..#...@##@...#..', '..@..........@..', '.....#....#.....', '...@...@@...@...', '.....#....#.....', '..@..........@..', '..#...@##@...#..', '................'],
+export const MAPS = [
+  { id: 'kapuk', name: 'Kapuk', hint: 'A középső fedezékből két oldalra lehet lőni.', rows: ['................', '..@#........#@..', '..#..........#..', '......@..@......', '....#..##..#....', '......@..@......', '..#..........#..', '..@#........#@..', '................'] },
+  { id: 'bastya', name: 'Bástyák', hint: 'Acélsarkok közt törékeny falak.', rows: ['................', '...@...##...@...', '...#........#...', '.....@#..#@.....', '..#..........#..', '.....@#..#@.....', '...#........#...', '...@...##...@...', '................'] },
+  { id: 'udvarok', name: 'Udvarok', hint: 'Sok kis zug, a közepe acél.', rows: ['................', '..#...@##@...#..', '..@..........@..', '.....#....#.....', '...@...@@...@...', '.....#....#.....', '..@..........@..', '..#...@##@...#..', '................'] },
+  { id: 'erod', name: 'Erőd', hint: 'Középen fedett erőd, két bejárattal.', rows: ['................', '...##......##...', '...@........@...', '......@##@......', '.....#....#.....', '......@##@......', '...@........@...', '...##......##...', '................'] },
+  { id: 'folyosok', name: 'Folyosók', hint: 'Hosszú, egyenes lőterek. Ne állj meg bennük.', rows: ['................', '..#@@#....#@@#..', '................', '....#..@@..#....', '..@..........@..', '....#..@@..#....', '................', '..#@@#....#@@#..', '................'] },
+  { id: 'kereszttuz', name: 'Kereszttűz', hint: 'Középen acélkereszt, körülötte alig van fedezék.', rows: ['................', '...#........#...', '..@..#....#..@..', '.......@@.......', '...@..#@@#..@...', '.......@@.......', '..@..#....#..@..', '...#........#...', '................'] },
+  { id: 'racs', name: 'Rács', hint: 'Szellős oszloperdő, a lövedék könnyen lepattan.', rows: ['................', '..@..#....#..@..', '................', '....@..##..@....', '................', '....@..##..@....', '................', '..@..#....#..@..', '................'] },
+  { id: 'arenak', name: 'Két aréna', hint: 'Két oldalt nyitott tér, középen vastag fal.', rows: ['................', '.....@....@.....', '..##........##..', '..#...#@@#...#..', '.......@@.......', '..#...#@@#...#..', '..##........##..', '.....@....@.....', '................'] },
 ];
+const nextMap = mapPicker(MAPS);
 export default {
   id: 'shooter', name: 'Tűzpárbaj', cat: 'vs', kind: 'harc', bg: '#1b2028', time: 90,
   how: 'Három találat, és vége. A világos fedezékek széttörnek, az acél megmarad, a lövedék egyszer lepattan.',
   pad: { kind: 'stick', a: 'Lövés', b: 'Vetődés' },
   create(g) {
-    const map = pick(MAPS), walls = []; let bullets = [], items = [], id = 1, nextItem = 5;
-    map.forEach((row, y) => [...row].forEach((c, x) => { if (c !== '.') walls.push({ i: walls.length, x: x * C, y: y * C, w: C, h: C, hp: c === '@' ? STEEL : 3 }); }));
+    const map = nextMap(g), walls = []; let bullets = [], items = [], id = 1, nextItem = 5;
+    map.rows.forEach((row, y) => [...row].forEach((c, x) => { if (c !== '.') walls.push({ i: walls.length, x: x * C, y: y * C, w: C, h: C, hp: c === '@' ? STEEL : 3 }); }));
     const SP = [[60, 60], [1540, 840], [1540, 60], [60, 840], [800, 60], [800, 840], [60, 450], [1540, 450]];
     const spawn = (p, first) => {
       const s = first ? SP[p.i] : [...SP].sort((a, b) => Math.min(...g.P.filter((q) => q !== p && !(q.dead > 0)).map((q) => Math.hypot(q.x - b[0], q.y - b[1])), 9e9) - Math.min(...g.P.filter((q) => q !== p && !(q.dead > 0)).map((q) => Math.hypot(q.x - a[0], q.y - a[1])), 9e9))[0];
@@ -21,7 +27,7 @@ export default {
     };
     g.P.forEach((p) => { p.r = 34; spawn(p, true); });
     return {
-      init: () => ({ walls: walls.map((w) => [w.x, w.y, w.hp]) }),
+      init: () => ({ map: about(map), walls: walls.map((w) => [w.x, w.y, w.hp]) }),
       step(dt) {
         const live = walls.filter((w) => w.hp > 0);
         for (const p of g.P) {

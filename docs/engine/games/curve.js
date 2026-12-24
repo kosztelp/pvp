@@ -1,4 +1,13 @@
-import { angDiff, clamp, dist, pick, rand, TAU, R, R1, luck } from '../lib.js';
+import { about, angDiff, mapPicker, clamp, dist, pick, rand, TAU, R, R1, luck } from '../lib.js';
+export const MAPS = [ // walls: [x, y, szélesség, magasság]; tömör, átugrani sem lehet
+  { id: 'ures', name: 'Nyílt mező', hint: 'Csak a keret és a csíkok.', walls: [] },
+  { id: 'mag', name: 'Magtömb', hint: 'Középen tömör fal áll, azt átugrani sem lehet.', walls: [[680, 380, 240, 140]] },
+  { id: 'kereszt', name: 'Kereszt', hint: 'A kereszt négy zugában könnyű beszorulni. A falat nem lehet átugrani.', walls: [[780, 300, 40, 300], [600, 430, 400, 40]] },
+  { id: 'sarkok', name: 'Sarokbástyák', hint: 'A négy sarokban búvóhely van, de zsákutca is lehet belőle.', walls: [[110, 110, 170, 36], [110, 110, 36, 170], [1320, 110, 170, 36], [1454, 110, 36, 170], [110, 754, 170, 36], [110, 620, 36, 170], [1320, 754, 170, 36], [1454, 620, 36, 170]] },
+  { id: 'kapuk', name: 'Kapuk', hint: 'Két fal közt szűk folyosó: jó csapda, ha te zárod be.', walls: [[640, 330, 40, 240], [920, 330, 40, 240], [10, 430, 170, 40], [1420, 430, 170, 40]] },
+  { id: 'oszlopok', name: 'Oszlopok', hint: 'Kis tömbök mindenfelé. Nézz előre.', walls: [[560, 330, 50, 50], [990, 330, 50, 50], [560, 520, 50, 50], [990, 520, 50, 50], [775, 425, 50, 50], [140, 130, 50, 50], [1410, 130, 50, 50], [140, 720, 50, 50], [1410, 720, 50, 50]] },
+];
+const nextMap = mapPicker(MAPS), STONE = 99e5;
 const Q = 4, GW = 400, GH = 225, B = 14, NOSE = 12, JUMP = 3;
 /** Felszedhető jelek. shield: egy ütközést kivéd; ghost: átmegy a csíkokon; erase: letörli a pályát; fat: vastag csík; slow, dizzy: a többieket sújtja. */
 const KINDS = ['shield', 'ghost', 'erase', 'fat', 'slow', 'dizzy'], LONG = { ghost: 3, fat: 5, slow: 4, dizzy: 3 }, GRAB = 38;
@@ -7,15 +16,16 @@ export default {
   how: 'Fényt húzol magad után, ami csak ugráskor szakad meg. Ne menj neki semminek, és szedd össze a jeleket.',
   pad: { kind: 'stick', a: 'Átugrás', b: '' },
   create(g) {
-    const n = g.P.length; let grid, all, delta = [], wait, clear = 0, round = 0, items = [], next = 0, id = 1, got = [];
+    const n = g.P.length, map = nextMap(g), solid = (x, y, m = 0) => map.walls.some(([a, b, w, h]) => x > a - m && x < a + w + m && y > b - m && y < b + h + m); let grid, all, delta = [], wait, clear = 0, round = 0, items = [], next = 0, id = 1, got = [];
+    const stamp = () => { for (const [x, y, w, h] of map.walls) for (let b = Math.floor(y / Q); b < (y + h) / Q; b++) for (let a = Math.floor(x / Q); a < (x + w) / Q; a++) grid[b * GW + a] = STONE; };
     const start = () => {
-      grid = new Int32Array(GW * GH); all = []; delta = []; clear = 1; items = []; next = 2.5; wait = round++ ? 0.8 : 0.3;
+      grid = new Int32Array(GW * GH); stamp(); all = []; delta = []; clear = 1; items = []; next = 2.5; wait = round++ ? 0.8 : 0.3;
       const o = rand(TAU);
       g.P.forEach((p, i) => { const a = o + (i / n) * TAU; Object.assign(p, { r: 24, x: 800 + Math.cos(a) * 480, y: 450 + Math.sin(a) * 270, dir: a + Math.PI / 2 + rand(-0.4, 0.4), out: 0, jump: 0, jc: 0, lx: null, air: 0, shield: 0, ghost: 0, fat: 0, slow: 0, dizzy: 0, over: 0 }); });
     };
     start();
     const cell = (x, y) => { const cx = Math.floor(x / Q), cy = Math.floor(y / Q); return cx < 0 || cy < 0 || cx >= GW || cy >= GH ? -1 : cy * GW + cx; };
-    const mark = (p, x, y, tick) => { const w = p.fat ? 3 : 1; for (let a = -w; a <= w; a++) for (let b = -w; b <= w; b++) { if (a * a + b * b > w * w + 1) continue; const c = cell(x + a * Q, y + b * Q); if (c >= 0) grid[c] = (p.i + 1) * 100000 + tick; } };
+    const mark = (p, x, y, tick) => { const w = p.fat ? 3 : 1; for (let a = -w; a <= w; a++) for (let b = -w; b <= w; b++) { if (a * a + b * b > w * w + 1) continue; const c = cell(x + a * Q, y + b * Q); if (c >= 0 && grid[c] !== STONE) grid[c] = (p.i + 1) * 100000 + tick; } };
     // A saját friss nyom nem számít ütközésnek (tick különbség alapján).
     const blocked = (p, x, y, tick) => { const c = cell(x, y); if (c < 0) return true; const v = grid[c]; return v > 0 && !(Math.floor(v / 100000) === p.i + 1 && tick - (v % 100000) < 14); };
     /** A csík következő darabja: pár képkockánként egy, tizedes pontossággal, hogy ne legyen recés. */
@@ -26,10 +36,10 @@ export default {
     const take = (p, it) => {
       it.gone = 1; got.push([p.i, it.k, R(it.x), R(it.y)]); g.fx('pick', it.x, it.y, p.i); g.buzz(p, 50); const rest = g.P.filter((q) => q !== p && !q.out);
       if (it.k === 'shield') p.shield = 1; else if (it.k === 'ghost' || it.k === 'fat') p[it.k] = LONG[it.k]; else if (it.k === 'slow' || it.k === 'dizzy') for (const q of rest) { q[it.k] = LONG[it.k]; g.buzz(q, 120); }
-      else { grid.fill(0); all = []; delta = []; clear = 1; for (const q of g.P) q.lx = null; g.fx('drop', 800, 450); }
+      else { grid.fill(0); stamp(); all = []; delta = []; clear = 1; for (const q of g.P) q.lx = null; g.fx('drop', 800, 450); }
     };
     return {
-      init: () => ({ all: [...all] }),
+      init: () => ({ map: about(map), walls: map.walls, all: [...all] }),
       step(dt) {
         if (wait > 0) { wait -= dt; return; }
         tick++; if ((next -= dt) <= 0) { next = 3.5; if (items.length < 3) drop(); }
@@ -39,12 +49,12 @@ export default {
           for (const k in LONG) p[k] = Math.max(0, p[k] - dt); const sp = pace(p);
           if (p.dizzy) p.dir += Math.sin(g.t * 7 + p.i) * 2.6 * dt; // szédülés: kacsázik
           if (Math.hypot(p.in.x, p.in.y) > 0.3) p.dir += clamp(angDiff(p.dir, Math.atan2(p.in.y, p.in.x)) * 12 * dt, -3.5 * dt, 3.5 * dt); // kis eltérésre lágyan fordul: a kar remegése nem látszik a vonalon
-          if (p.hit.a && !p.jc) { if (p.lx !== null) lay(p); p.jump = 0.45; p.jc = JUMP; p.air = 1; g.fx('jump', p.x, p.y, p.i); }
+          if (p.hit.a && !p.jc) { if (p.lx !== null) lay(p); p.jump = p.slow ? 0.8 : 0.45; p.jc = JUMP; p.air = 1; g.fx('jump', p.x, p.y, p.i); }
           if (p.lx === null) { p.lx = R1(p.x); p.ly = R1(p.y); } p.x += Math.cos(p.dir) * sp * dt; p.y += Math.sin(p.dir) * sp * dt;
-          const wall = p.x < B || p.y < B || p.x > 1600 - B || p.y > 900 - B, hit = [-0.7, 0, 0.7].some((o) => blocked(p, p.x + Math.cos(p.dir + o) * NOSE, p.y + Math.sin(p.dir + o) * NOSE, tick)); // a fej orra és két válla
+          const rock = [-0.7, 0, 0.7].some((o) => solid(p.x + Math.cos(p.dir + o) * NOSE, p.y + Math.sin(p.dir + o) * NOSE)), wall = rock || p.x < B || p.y < B || p.x > 1600 - B || p.y > 900 - B, hit = [-0.7, 0, 0.7].some((o) => blocked(p, p.x + Math.cos(p.dir + o) * NOSE, p.y + Math.sin(p.dir + o) * NOSE, tick)); // a fej orra és két válla
           if (hit && p.ghost && p.over < 1) { p.over += dt; p.ghost = Math.max(p.ghost, 0.05); } else if (!hit) p.over = 0; // csíkon belül nem jár le a szellem, de legfeljebb egy másodpercig
           if (p.shield && (wall || (!p.jump && !p.ghost && hit))) { // a pajzs a falról visszapattan, a csíkon átvisz
-            p.shield = 0; p.ghost = 0.5; g.fx('break', p.x, p.y, p.i); g.buzz(p, 150); if (wall) { if (p.x < B || p.x > 1600 - B) p.dir = Math.PI - p.dir; if (p.y < B || p.y > 900 - B) p.dir = -p.dir; p.x = clamp(p.x, B + 1, 1599 - B); p.y = clamp(p.y, B + 1, 899 - B); }
+            p.shield = 0; p.ghost = 0.5; g.fx('break', p.x, p.y, p.i); g.buzz(p, 150); if (rock) { p.x -= Math.cos(p.dir) * 8; p.y -= Math.sin(p.dir) * 8; p.dir += Math.PI; } else if (wall) { if (p.x < B || p.x > 1600 - B) p.dir = Math.PI - p.dir; if (p.y < B || p.y > 900 - B) p.dir = -p.dir; p.x = clamp(p.x, B + 1, 1599 - B); p.y = clamp(p.y, B + 1, 899 - B); }
           } else if (wall || (!p.jump && !p.ghost && hit)) {
             p.out = 1; if (!p.air) lay(p); g.fx('boom', p.x, p.y, p.i); g.buzz(p, 300); for (const q of g.P) if (!q.out) q.score++; continue;
           }

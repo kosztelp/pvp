@@ -1,12 +1,12 @@
-import { clamp, dist, pick, R, R1, shuffle, TAU } from '../lib.js';
-import { MAPS, nextMap } from './rope-maps.js';
+import { about, clamp, dist, pick, R, R1, shuffle, TAU } from '../lib.js';
+import { nextMap } from './rope-maps.js';
 const SPEED = 400, JUMP = 930, GRIP = 5, SHORT = 95, HAUL = 110, BALL = 42, DROP = 3.8;
 export default {
   id: 'rope', name: 'Lánc', cat: 'coop', kind: 'mászás', bg: '#241014', time: 0,
   how: 'Egy láncon lógtok. Told a kart felfelé, és lassan felhúzod a lejjebb lévő társad. A Fogás a talajon megtart, a levegőben megmarkolja a peremet vagy a gyűrűt.',
   pad: { kind: 'stick', a: 'Ugrás', b: 'Fogás' },
   create(g) {
-    const map = MAPS.find((q) => q.id === g.map) ?? nextMap(g.P.some((p) => !p.bot)), GRAV = map.grav ?? 2300, JK = map.jump ?? 1; // g.map: kért pálya (tesztekhez)
+    const map = nextMap(g), GRAV = map.grav ?? 2300, JK = map.jump ?? 1;
     const n = g.P.length, LEN = R(clamp(760 / Math.max(1, n - 1), 190, 250) * (n > 5 ? map.long ?? 1 : map.len ?? 1)), plats = [], rings = [], pend = [], drops = [], cps = []; let y0 = 780;
     const add = (x, y, w, o = {}) => { const q = { i: plats.length, x: 800 + x - w / 2, y, w, ...o }; q.x0 = q.x; q.y0 = y; plats.push(q); return q; };
     cps.push(add(0, y0, 1100, { cp: 1 }));
@@ -59,7 +59,7 @@ export default {
       for (const p of g.P) if (p.ground && p.y + p.r > p.ground.y && p.y + p.r < p.ground.y + 12) p.y = p.ground.y - p.r; // a lánc nem húzza bele a talajba
     }
     return {
-      init: () => ({ map: { id: map.id, name: map.name, hint: map.hint }, drops: drops.map(({ x, y }) => [x, y]), plats: plats.map(({ i, x, y, w, br, mv, cv, bo, ic, bl, cp: c }) => ({ i, x, y, w, br, mv: mv ? 1 : 0, cv, bo, ic, bl: bl ? 1 : 0, cp: c })), rings, pend: pend.map(({ x, y, l }) => [x, y, l]), top: TOP, len: LEN }),
+      init: () => ({ map: about(map), drops: drops.map(({ x, y }) => [x, y]), plats: plats.map(({ i, x, y, w, br, mv, cv, bo, ic, bl, cp: c }) => ({ i, x, y, w, br, mv: mv ? 1 : 0, cv, bo, ic, bl: bl ? 1 : 0, cp: c })), rings, pend: pend.map(({ x, y, l }) => [x, y, l]), top: TOP, len: LEN }),
       step(dt) {
         for (const q of movers) { const [ax, ay, T, f, c] = q.mv, u = (g.t / T + f) * TAU, x = q.x0 + ax * Math.sin(u), y = q.y0 + ay * (c ? Math.cos(u) : Math.sin(u)); q.px = q.x; for (const p of g.P) if (p.ground === q) { p.x += x - q.x; p.y += y - q.y; } q.x = x; q.y = y; }
         for (const q of blinks) { const c = (g.t / q.bl[0] + q.bl[1]) % 1, gone = c > 0.68; q.sh = !gone && (0.68 - c) * q.bl[0] < 0.9; if (gone && !q.gone) for (const p of g.P) if (p.ground === q) p.ground = null; q.gone = gone; }

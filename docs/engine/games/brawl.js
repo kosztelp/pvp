@@ -1,10 +1,15 @@
-import { stepPlat, angDiff, clamp, pick, nearest, R, luck } from '../lib.js';
-/** Pályák. solid: torony, oldala fal; mv: mozgó platform [x-kitérés, y-kitérés, periódus mp, fázis]. */
-const MAPS = [
-  [{ x: 230, y: 700, w: 430, solid: 1 }, { x: 940, y: 700, w: 430, solid: 1 }, { x: 700, y: 560, w: 200, mv: [190, 0, 7, 0] }, { x: 300, y: 500, w: 190 }, { x: 1110, y: 500, w: 190 }, { x: 690, y: 340, w: 220 }],
-  [{ x: 510, y: 700, w: 580, solid: 1 }, { x: 230, y: 580, w: 200, mv: [0, 130, 6, 0] }, { x: 1170, y: 580, w: 200, mv: [0, 130, 6, 0.5] }, { x: 690, y: 500, w: 220 }, { x: 480, y: 330, w: 170 }, { x: 950, y: 330, w: 170 }],
-  [{ x: 220, y: 740, w: 310, solid: 1 }, { x: 645, y: 690, w: 310, solid: 1 }, { x: 1070, y: 740, w: 310, solid: 1 }, { x: 700, y: 350, w: 200, mv: [280, 0, 9, 0.25] }, { x: 430, y: 540, w: 180 }, { x: 990, y: 540, w: 180 }],
+import { stepPlat, angDiff, about, clamp, mapPicker, pick, nearest, R, luck } from '../lib.js';
+/** Pályák. solid: torony, oldala fal; mv: mozgó platform [x-kitérés, y-kitérés, periódus mp, fázis, 1 = körpályán]. */
+export const MAPS = [
+  { id: 'ketto', name: 'Két torony', hint: 'Köztük kék fényű híd jár.', plats: [{ x: 230, y: 700, w: 430, solid: 1 }, { x: 940, y: 700, w: 430, solid: 1 }, { x: 700, y: 560, w: 200, mv: [190, 0, 7, 0] }, { x: 300, y: 500, w: 190 }, { x: 1110, y: 500, w: 190 }, { x: 690, y: 340, w: 220 }] },
+  { id: 'egy', name: 'Nagy torony', hint: 'Egyetlen torony, két oldalt felvonó.', plats: [{ x: 510, y: 700, w: 580, solid: 1 }, { x: 230, y: 580, w: 200, mv: [0, 130, 6, 0] }, { x: 1170, y: 580, w: 200, mv: [0, 130, 6, 0.5] }, { x: 690, y: 500, w: 220 }, { x: 480, y: 330, w: 170 }, { x: 950, y: 330, w: 170 }] },
+  { id: 'harom', name: 'Három torony', hint: 'Két szakadék is van, oda könnyű leverni valakit.', plats: [{ x: 220, y: 740, w: 310, solid: 1 }, { x: 645, y: 690, w: 310, solid: 1 }, { x: 1070, y: 740, w: 310, solid: 1 }, { x: 700, y: 350, w: 200, mv: [280, 0, 9, 0.25] }, { x: 430, y: 540, w: 180 }, { x: 990, y: 540, w: 180 }] },
+  { id: 'lepcso', name: 'Lépcsők', hint: 'A tornyok egyre magasabbak. Fentről könnyebb lefelé ütni.', plats: [{ x: 120, y: 750, w: 380, solid: 1 }, { x: 610, y: 680, w: 380, solid: 1 }, { x: 1100, y: 610, w: 380, solid: 1 }, { x: 420, y: 520, w: 190 }, { x: 760, y: 380, w: 180, mv: [0, 80, 6, 0] }, { x: 960, y: 480, w: 170 }] },
+  { id: 'szakadek', name: 'Szakadék', hint: 'Két messzi torony. Az átkelés a két liften megy.', plats: [{ x: 80, y: 700, w: 380, solid: 1 }, { x: 1140, y: 700, w: 380, solid: 1 }, { x: 530, y: 600, w: 190, mv: [0, 120, 6, 0] }, { x: 880, y: 600, w: 190, mv: [0, 120, 6, 0.5] }, { x: 690, y: 380, w: 220 }, { x: 180, y: 490, w: 170 }, { x: 1250, y: 490, w: 170 }] },
+  { id: 'korhinta', name: 'Körhinta', hint: 'A torony körül négy gondola kering, ugorj fel rájuk.', plats: [{ x: 560, y: 720, w: 480, solid: 1 }, ...[0, 0.25, 0.5, 0.75].map((f) => ({ x: 710, y: 480, w: 180, mv: [440, 140, 14, f, 1] }))] },
+  { id: 'tetok', name: 'Háztetők', hint: 'Négy keskeny tető, sok a rés. Itt gyors a vége.', plats: [{ x: 110, y: 740, w: 230, solid: 1 }, { x: 490, y: 670, w: 230, solid: 1 }, { x: 880, y: 670, w: 230, solid: 1 }, { x: 1260, y: 740, w: 230, solid: 1 }, { x: 700, y: 480, w: 200 }, { x: 290, y: 500, w: 170 }, { x: 1140, y: 500, w: 170 }] },
 ];
+const nextMap = mapPicker(MAPS);
 const MAX = 100, WALLS = 2;
 /** Az ütés hatótávja és fél szöge; a megjelenítés is ezt rajzolja. */
 export const REACH = 88, ARC = 0.75;
@@ -13,14 +18,14 @@ export default {
   how: 'Minél sérültebb az ellenfél, annál messzebb repül az ütéstől. 100% a legtöbb. A falról el lehet rugaszkodni.',
   pad: { kind: 'stick', a: 'Ugrás', b: 'Ütés' },
   create(g) {
-    const plats = pick(MAPS).map((q, i) => ({ ...q, i, x0: q.x, y0: q.y })), roofs = plats.filter((q) => q.solid), movers = plats.filter((q) => q.mv);
+    const map = nextMap(g), plats = map.plats.map((q, i) => ({ ...q, i, x0: q.x, y0: q.y })), roofs = plats.filter((q) => q.solid), movers = plats.filter((q) => q.mv);
     const spawn = (p) => { const q = pick(roofs); p.used = p.wj = 0; p.ground = null; p.x = q.x + q.w * (0.2 + Math.random() * 0.6); p.y = 160; p.vx = p.vy = 0; p.dmg = 0; p.dead = 0; p.inv = 1.5; p.by = null; };
     g.P.forEach((p, i) => { const q = roofs[i % roofs.length], row = Math.floor(i / roofs.length), rows = Math.ceil(g.P.length / roofs.length); p.r = 38; p.x = q.x + (q.w * (row + 0.5)) / rows; p.y = q.y - 50; p.wj = p.wall = 0; p.dmg = 0; p.cd = p.inv = p.dead = p.atk = 0; p.face = p.x > 800 ? -1 : 1; });
     return {
-      init: () => ({ plats: plats.map(({ x, y, w, solid, mv }) => ({ x, y, w, solid, mv: mv ? 1 : 0 })) }),
+      init: () => ({ map: about(map), plats: plats.map(({ x, y, w, solid, mv }) => ({ x, y, w, solid, mv: mv ? 1 : 0 })) }),
       step(dt) {
         for (const q of movers) { // a platform magával viszi, aki rajta áll
-          const [ax, ay, T, f] = q.mv, s = Math.sin((g.t / T + f) * Math.PI * 2), x = q.x0 + ax * s, y = q.y0 + ay * s; for (const p of g.P) if (p.ground === q) { p.x += x - q.x; p.y += y - q.y; } q.x = x; q.y = y;
+          const [ax, ay, T, f, c] = q.mv, u = (g.t / T + f) * Math.PI * 2, x = q.x0 + ax * Math.sin(u), y = q.y0 + ay * (c ? Math.cos(u) : Math.sin(u)); for (const p of g.P) if (p.ground === q) { p.x += x - q.x; p.y += y - q.y; } q.x = x; q.y = y;
         }
         for (const p of g.P) {
           p.cd = Math.max(0, p.cd - dt); p.inv = Math.max(0, p.inv - dt); p.atk = Math.max(0, p.atk - dt);

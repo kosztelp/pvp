@@ -99,3 +99,22 @@ export function bumpCaps(a, b, e = 0.6) {
   a.x -= nx * pen; a.y -= ny * pen; b.x += nx * pen; b.y += ny * pen; const v = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny, at = { v: Math.max(0, v), x: (ax + bx) / 2, y: (ay + by) / 2, nx, ny };
   if (v > 0) { const j = ((1 + e) * v) / 2; a.vx -= j * nx; a.vy -= j * ny; b.vx += j * nx; b.vy += j * ny; } return at;
 }
+/** Pályaválasztó: amíg mind sorra nem került, egyik sem ismétlődik. A főmenü bemutatója (csak botok) nem fogyaszt a sorból; `g.map` kért pálya (tesztekhez). */
+export function mapPicker(list) {
+  let bag = [], last = null;
+  const next = (g) => { const q = list.find((m) => m.id === g.map); if (q) return q; if (g.P.every((p) => p.bot)) return pick(list); if (!bag.length) { bag = shuffle(list); if (bag.at(-1) === last) bag.reverse(); } return (last = bag.pop()); };
+  next.left = () => bag.length; return next;
+}
+/** Amit a képernyő kiír a pályáról. */
+export const about = ({ id, name, hint }) => ({ id, name, hint });
+/** Átmegy-e az a-b szakasz a téglalapon ([x, y, szél., mag.]), `m` ráhagyással? */
+export function crosses(ax, ay, bx, by, [x, y, w, h], m = 0) {
+  let t0 = 0, t1 = 1; for (const [p, d, lo, hi] of [[ax, bx - ax, x - m, x + w + m], [ay, by - ay, y - m, y + h + m]]) { if (Math.abs(d) < 1e-9) { if (p <= lo || p >= hi) return false; continue; } const a = (lo - p) / d, b = (hi - p) / d; t0 = Math.max(t0, Math.min(a, b)); t1 = Math.min(t1, Math.max(a, b)); if (t0 >= t1) return false; } return true;
+}
+/** Merre induljon a bot a célja felé a falak közt: a cél maga, ha oda lát, különben a legjobb falsarok. */
+export function route(p, tx, ty, walls, m = p.r) {
+  const open = (ax, ay, bx, by) => !walls.some((q) => crosses(ax, ay, bx, by, q, m)); if (!walls.length || open(p.x, p.y, tx, ty)) return [tx, ty];
+  let best = null, bd = Infinity; const k = m + 6;
+  for (const [x, y, w, h] of walls) for (const [u, v] of [[x - k, y - k], [x + w + k, y - k], [x - k, y + h + k], [x + w + k, y + h + k]]) { if (u < m || v < m || u > W - m || v > H - m || Math.hypot(u - p.x, v - p.y) < 8) continue; let d = Math.hypot(u - p.x, v - p.y) + Math.hypot(tx - u, ty - v); if (d >= bd || !open(p.x, p.y, u, v)) continue; if (!open(u, v, tx, ty)) d += 350; if (d < bd) { bd = d; best = [u, v]; } }
+  return best ?? [tx, ty];
+}

@@ -59,7 +59,7 @@ function on(m) {
   if (m.m === 'room') { games = m.games; if (guest) info = { url: m.url, qr: m.qr }; showCode(m.code); tiles(); if (st) slots(); }
   else if (m.m === 'art') { setArt(m.id, m.art); shown = 0; if (st) ui(); }
   else if (m.m === 'st') { const old = st?.phase; st = m; ui(old); }
-  else if (m.m === 'scene') { gameId = m.game; ids = m.ids; cur = null; parts = []; demo = null; forget(); if (gameId === 'lobby') { R = null; wantDemo(); return; } R = RENDER[gameId]; R.init?.(m.init, G); const mp = m.init?.map; if (mp?.name) { const t = $('#intro .twist'); t.hidden = false; t.replaceChildren(el('b', '', `Pálya: ${mp.name}`), el('span', '', mp.hint)); } }
+  else if (m.m === 'scene') { gameId = m.game; ids = m.ids; cur = null; parts = []; demo = null; forget(); if (gameId === 'lobby') { R = null; wantDemo(); return; } R = RENDER[gameId]; R.init?.(m.init, G); const mp = m.init?.map; if (mp?.name) { const t = $('#intro .map'); t.hidden = false; t.replaceChildren(el('b', '', `Pálya: ${mp.name}`), el('span', '', mp.hint)); } }
   else if (m.m === 'bye') note(m.why);
 }
 function snap(s) {
@@ -106,7 +106,7 @@ function ui(old) {
   if (ph === 'intro' && old !== 'intro') {
     const b = $('#intro'); b.classList.remove('out'); b.querySelector('h2').textContent = g.name; b.querySelector('.how').textContent = g.how; const c = b.querySelector('.ctl'); c.replaceChildren();
     if (g.pad.kind === 'stick') { for (const [k, v] of [['A', g.pad.a], ['B', g.pad.b]]) if (v) { const s = el('span'); s.append(el('b', '', k), v); c.append(s); } } else c.append(el('span', '', 'Rajzolj telefonon ujjal, gépen egérrel, vagy a kurzorral az A gombot nyomva tartva.'));
-    const t = b.querySelector('.twist'); t.hidden = !st.twist; if (st.twist) t.replaceChildren(el('b', '', `Csavar: ${st.twist[1]}`), el('span', '', st.twist[2])); introAt = performance.now() - (6 - st.left) * 1000; lastN = -1; if (old) sfx('drop');
+    b.querySelector('.map').hidden = true; const t = b.querySelector('.twist'); t.hidden = !st.twist; if (st.twist) t.replaceChildren(el('b', '', `Csavar: ${st.twist[1]}`), el('span', '', st.twist[2])); introAt = performance.now() - (6 - st.left) * 1000; lastN = -1; if (old) sfx('drop');
   }
   touchUi(); syncMenu(); if (ph !== 'lobby') { chips(); if (cur && gameId === st.game) hud(cur); } if (ph === 'result' && old !== 'result') { sfx('goal'); result(g); } if (ph === 'podium' && old !== 'podium') podium(); if (ph === 'play' && old === 'intro') { sfx('go'); kick = 0.05; }
 }

@@ -1,10 +1,18 @@
-import { clamp, rand, shuffle, R, TAU } from '../lib.js';
+import { about, mapPicker, clamp, rand, shuffle, R, TAU } from '../lib.js';
 const MAXR = 62, G = 1300, SUB = 4, TH = 6, NARROW = 36;
 /** A fej a tengely fölött: középpontja ennyivel feljebb, és ekkora a sugara (a rajzzal egyezik). */
 const HEAD = 40, HR = 36;
 /** Áttétel: a nagy kerék lassabban forog, így átjut az akadályokon, de síkon és dombon a kicsi a gyorsabb. */
 const spin = (r) => 12 * (38 / Math.max(20, r)) ** 1.5;
-function track() {
+/** Tájak: a színük és az, hogy melyik szakaszok jönnek elő biztosan rajtuk; a többi szakasz sorsolt. */
+export const MAPS = [
+  { id: 'alkony', name: 'Alkony', hint: 'Vegyes terep, mindenből egy kicsi.', must: ['stairs', 'climb'] },
+  { id: 'dunak', name: 'Dűnék', hint: 'Hosszú hullámok és buckák: itt a tempó számít.', must: ['waves', 'hills', 'valley'] },
+  { id: 'jegmezo', name: 'Jégmező', hint: 'Szakadékok és éles peremek. Nagy kerék kell hozzájuk.', must: ['drop', 'saw', 'pits'] },
+  { id: 'gyartelep', name: 'Gyártelep', hint: 'Tömbök, lépcsők, recés padló.', must: ['blocks', 'stairs', 'ribs'] },
+];
+const nextMap = mapPicker(MAPS), COUNT = 7;
+function track(must) {
   const pts = [[-1400, 500], [-1400, 700], [0, 700]], ceil = [], marks = []; let x = 0, y = 700;
   const to = (dx, dy = 0) => { x += dx; y += dy; pts.push([x, y]); }, flat = (l) => to(l);
   const S = {
@@ -14,10 +22,16 @@ function track() {
     bumps() { for (let i = 0; i < 16; i++) { to(28, -20); to(28, 20); to(20); } },
     pits() { for (let i = 0; i < 4; i++) { flat(120); to(10, 46); to(74); to(10, -46); } flat(80); },
     climb() { for (let i = 0; i < 12; i++) to(60, -33); flat(130); to(420, 330); },
+    waves() { for (let i = 0; i < 44; i++) to(32, Math.sin((i / 44) * TAU * 2) * 17); },
+    valley() { to(330, 170); flat(90); to(330, -170); },
+    drop() { flat(60); to(4, 110); flat(240); to(4, 90); flat(200); to(420, -200); },
+    blocks() { for (let i = 0; i < 5; i++) { to(3, -34); to(70); to(3, 34); to(110); } },
+    saw() { for (let i = 0; i < 6; i++) { to(3, -36); to(120, 36); } },
+    ribs() { for (let i = 0; i < 24; i++) { to(16, -9); to(16, 9); to(12); } },
     teeth() { for (let i = 0; i < 6; i++) { to(70, -46); to(3, 46); to(90); } },
   };
   flat(420);
-  for (const k of shuffle(Object.keys(S))) { marks.push([x, k]); S[k](); flat(170); }
+  const rest = shuffle(Object.keys(S).filter((k) => k !== 'tunnel' && !must.includes(k))); for (const k of shuffle(['tunnel', ...must, ...rest].slice(0, COUNT))) { marks.push([x, k]); S[k](); flat(170); }
   const end = x; flat(2800); return { pts, ceil, marks, end };
 }
 /** Egy vonalból kerék: egyenletesen mintázott pontok a tengely (100,100) körül. */
@@ -36,13 +50,13 @@ export function makeWheel(l) {
 const circle = (r) => { const o = []; for (let i = 0; i <= 20; i++) o.push(100 + Math.cos((i / 20) * TAU) * r, 100 + Math.sin((i / 20) * TAU) * r); return o; };
 const hook = (r) => { const o = []; for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU; o.push(100, 100, 100 + Math.cos(a) * r, 100 + Math.sin(a) * r, 100 + Math.cos(a + 0.5) * r, 100 + Math.sin(a + 0.5) * r, 100, 100); } return o; };
 /** A botok kereke szakaszonként. */
-const BEST = { hills: circle(45), stairs: circle(90), tunnel: circle(45), bumps: hook(95), pits: circle(70), climb: circle(50), teeth: circle(80) };
+const BEST = { hills: circle(45), stairs: circle(90), tunnel: circle(45), bumps: hook(95), pits: circle(70), climb: circle(50), teeth: circle(80), waves: circle(45), valley: circle(45), drop: circle(45), blocks: circle(88), saw: circle(88), ribs: circle(60) };
 export default {
   id: 'wheel', name: 'Terep', cat: 'vs', kind: 'verseny', bg: '#2b1230', time: 150,
   how: 'A kis kerék gyorsabb, a nagy átjut az akadályokon. Rajzolj újat menet közben, ahogy változik a terep.',
   pad: { kind: 'wheel' },
   create(g) {
-    const T = track(), P = T.pts; let fin = 0, endAt = Infinity; const ch = new Set();
+    const map = nextMap(g), T = track(map.must), P = T.pts; let fin = 0, endAt = Infinity; const ch = new Set();
     const seg = (x) => { let a = 0, b = P.length - 2; while (a < b) { const m = (a + b + 1) >> 1; if (P[m][0] <= x) a = m; else b = m - 1; } return a; };
     const ground = (x) => { const i = seg(x), [ax, ay] = P[i], [bx, by] = P[i + 1]; return ay + (by - ay) * clamp((x - ax) / (bx - ax || 1), 0, 1); };
     const setWheel = (p, l) => {
@@ -83,7 +97,7 @@ export default {
       p.w = clamp(p.w, -25, 25); if (p.x < -540) { p.x = -540; p.vx = 0; } if (p.x > T.end + 1000) { p.x = T.end + 1000; p.vx = Math.min(0, p.vx); }
     };
     return {
-      init: () => ({ ...T, wh: g.P.map((p) => p.wh && p.wh.map((q) => q.map(R))) }),
+      init: () => ({ ...T, map: about(map), wh: g.P.map((p) => p.wh && p.wh.map((q) => q.map(R))) }),
       msg(p, m) { if (m.m === 'wheel' && Array.isArray(m.l) && !p.place) { const l = m.l.slice(0, 800).map(Number); if (l.every((v) => v >= -50 && v <= 250) && setWheel(p, l)) g.buzz(p, 30); } },
       step(dt) {
         for (const p of g.P) {

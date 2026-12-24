@@ -40,8 +40,23 @@ Ezek szabadon keverhetők. A rajzos játékokban gépen egérrel, vagy a kurzort
 | Együtt | |
 |---|---|
 | **Ostrom** | Védjétek meg a magot 5 hullámon át! Állj az elesett társad mellé, és feléled. |
-| **Lánc** | Egy láncon lógtok, alattatok emelkedik az izzó mélység. A Fogás megtart a talajon, a levegőben megmarkolja a peremet vagy a gyűrűt, a kart felfelé tolva pedig lassan felhúzod a lejjebb lévő társad. Hat pálya váltja egymást (Kohó, Jégbarlang, Óramű, Viharorom, Holdbázis, Ritmus), mindegyik más szabállyal, a szakaszaik mindig más sorrendben. |
-| **Mérnökök** | Mindenki a képernyő egy sávját kapja. Rajzoljatok síneket, és vezessétek célba a golyókat. Tizenkét pálya, játszmánként öt. |
+| **Lánc** | Egy láncon lógtok, alattatok emelkedik az izzó mélység. A Fogás megtart a talajon, a levegőben megmarkolja a peremet vagy a gyűrűt, a kart felfelé tolva pedig lassan felhúzod a lejjebb lévő társad. Nyolc pálya váltja egymást (Kohó, Jégbarlang, Óramű, Viharorom, Holdbázis, Ritmus, Dzsungel, Szerelősor), mindegyik más szabállyal, a szakaszaik mindig más sorrendben. |
+| **Mérnökök** | Mindenki a képernyő egy sávját kapja. Rajzoljatok síneket, és vezessétek célba a golyókat. Tizenkilenc pálya, játszmánként öt. |
+
+**Pályák:** minden mód több pályán megy, és egyik sem ismétlődik, amíg mind sorra nem került. A pálya nevét és szabályát indulás előtt kiírja a képernyő.
+
+| Mód | Pályák |
+|---|---|
+| Perem | Jégkorong, Lék, Négyzet, Két tó, Gumioszlopok, Vándorló tábla |
+| Kiütés | Két torony, Nagy torony, Három torony, Lépcsők, Szakadék, Körhinta, Háztetők |
+| Tűzpárbaj | Kapuk, Bástyák, Udvarok, Erőd, Folyosók, Kereszttűz, Rács, Két aréna |
+| Detonátor | Raktár, Zsilipek, Kereszt, Körpálya, Útvesztő, Oszlopsor |
+| Nagydíj | két autónak hat, háromtól nyolc pálya |
+| Terep | Alkony, Dűnék, Jégmező, Gyártelep, tizenháromféle szakaszból sorsolva |
+| Fénycsík | Nyílt mező, Magtömb, Kereszt, Sarokbástyák, Kapuk, Oszlopok |
+| Terület | Nyílt padló, Kereszt, Szobák, Oszlopcsarnok, Belső udvar |
+| Gombfoci | Klasszikus, Bóják, Négy bója, Kapusok, Körforgó |
+| Ostrom | Nyílt tér, Négy oszlop, Kőgyűrű, Szoros, Hátország |
 
 **Kupa:** öt sorsolt versenymód, a helyezések pontot érnek.
 

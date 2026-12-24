@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Match } from '../docs/engine/match.js';
 import { GAMES } from '../docs/engine/games/index.js';
+import { MAPS as SHOOT } from '../docs/engine/games/shooter.js';
 import { similarity } from '../docs/engine/games/memory.js';
 import { cleanArt, randomArt } from '../docs/art.js';
 
@@ -31,5 +32,5 @@ test('matricák tisztítása', () => {
   assert.deepEqual(cleanArt({ s: 0, l: [], k: [[0, 999, 1, 1, 1, 1, 1, 1], [2, 0], 'x', null, [1, 0, 1e9, NaN, 1e9, 'a', 77, 50]] }).k, [[1, 0, 200, 100, 150, 0, 0, 0]]); assert.equal(cleanArt({ s: 0, l: [], k: Array(50).fill(k[0]) }).k.length, 12);
 });
 test('Tűzpárbaj: az acél fedezék sosem törik szét', () => {
-  for (let r = 0; r < 4; r++) { const g = new Match(GAMES.find((q) => q.id === 'shooter'), Array.from({ length: 8 }, (_, i) => ({ id: i, bot: true }))), w = g.game.init().walls, steel = w.map((q, i) => (q[2] > 3 ? i : -1)).filter((i) => i >= 0); assert.ok(steel.length >= 8); while (!g.done && g.t < 200) { g.step(1 / 60); g.ev.length = 0; } const e = g.game.init().walls; for (const i of steel) assert.equal(e[i][2], w[i][2]); }
+  for (const m of SHOOT) { const g = new Match({ ...GAMES.find((q) => q.id === 'shooter'), map: m.id }, Array.from({ length: 8 }, (_, i) => ({ id: i, bot: true }))), w = g.game.init().walls, steel = w.map((q, i) => (q[2] > 3 ? i : -1)).filter((i) => i >= 0); assert.ok(steel.length >= 8); while (!g.done && g.t < 200) { g.step(1 / 60); g.ev.length = 0; } const e = g.game.init().walls; for (const i of steel) assert.equal(e[i][2], w[i][2]); }
 });

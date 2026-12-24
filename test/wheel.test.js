@@ -29,5 +29,5 @@ test('Terep: célba érés után mindenki megáll a pályán', () => {
   }
 });
 test('Terep: síkon a kis kerék a gyorsabb, a legnagyobb kör nem visz mindent', () => {
-  const g = new Match(wheel, [{ id: 'a' }, { id: 'b' }]), [a, b] = g.P; a.x = b.x = -1200; g.message('a', { m: 'wheel', l: circle(98) }); g.message('b', { m: 'wheel', l: circle(50) }); for (let i = 0; i < 60 * 3; i++) g.step(1 / 60); assert.ok(b.x > a.x + 60, `${a.x} ${b.x}`);
+  const g = new Match(wheel, [{ id: 'a' }, { id: 'b' }]), [a, b] = g.P; a.x = b.x = -1200; g.message('a', { m: 'wheel', l: circle(98) }); g.message('b', { m: 'wheel', l: circle(50) }); for (let i = 0; i < 60 * 2.6; i++) g.step(1 / 60); assert.ok(b.x > a.x + 60, `${a.x} ${b.x}`);
 });

@@ -6,7 +6,7 @@ export const TWISTS = { turbo: ['Turbó', 'Minden másfélszeres tempóban megy.
 /** Egy lejátszott menet. A játékmódok ezt kapják meg `g` néven. */
 export class Match {
   constructor(def, roster, hooks = {}, twist = null) {
-    this.twist = twist;
+    this.twist = twist; this.map = def.map ?? null;
     this.def = def; this.W = W; this.H = H; this.hooks = hooks;
     this.t = 0; this.done = false; this.ev = []; this.win = null; this.note = '';
     this.P = roster.map((r, i) => ({
