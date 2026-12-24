@@ -59,7 +59,7 @@ function on(m) {
   if (m.m === 'room') { games = m.games; if (guest) info = { url: m.url, qr: m.qr }; showCode(m.code); tiles(); if (st) slots(); }
   else if (m.m === 'art') { setArt(m.id, m.art); shown = 0; if (st) ui(); }
   else if (m.m === 'st') { const old = st?.phase; st = m; ui(old); }
-  else if (m.m === 'scene') { gameId = m.game; ids = m.ids; cur = null; parts = []; demo = null; forget(); if (gameId === 'lobby') { R = null; wantDemo(); return; } R = RENDER[gameId]; R.init?.(m.init, G); }
+  else if (m.m === 'scene') { gameId = m.game; ids = m.ids; cur = null; parts = []; demo = null; forget(); if (gameId === 'lobby') { R = null; wantDemo(); return; } R = RENDER[gameId]; R.init?.(m.init, G); const mp = m.init?.map; if (mp?.name) { const t = $('#intro .twist'); t.hidden = false; t.replaceChildren(el('b', '', `Pálya: ${mp.name}`), el('span', '', mp.hint)); } }
   else if (m.m === 'bye') note(m.why);
 }
 function snap(s) {
