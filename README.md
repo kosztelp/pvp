@@ -40,7 +40,7 @@ Ezek szabadon keverhetők. A rajzos játékokban gépen egérrel, vagy a kurzort
 | Együtt | |
 |---|---|
 | **Ostrom** | Védjétek meg a magot 5 hullámon át! Állj az elesett társad mellé, és feléled. |
-| **Lánc** | Egy láncon lógtok, alattatok emelkedik az izzó mélység. A Fogás megtart a talajon, a levegőben megmarkolja a peremet vagy a gyűrűt, és felhúzhatod vele a társad. Nyolc akadályszakasz, mindig más sorrendben. |
+| **Lánc** | Egy láncon lógtok, alattatok emelkedik az izzó mélység. A Fogás megtart a talajon, a levegőben megmarkolja a peremet vagy a gyűrűt, a kart felfelé tolva pedig lassan felhúzod a lejjebb lévő társad. Nyolc akadályszakasz, mindig más sorrendben. |
 | **Mérnökök** | Mindenki a képernyő egy sávját kapja. Rajzoljatok síneket, és vezessétek célba a golyókat. Tizenkét pálya, játszmánként öt. |
 
 **Kupa:** öt sorsolt versenymód, a helyezések pontot érnek.

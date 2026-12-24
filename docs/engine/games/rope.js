@@ -11,10 +11,10 @@ const PARTS = [
   { h: 780, p: [[300, 130, 300], [-60, 260, 420, { cv: 130 }], [-420, 390, 260], [-60, 520, 420, { cv: -130 }], [330, 650, 260]] },
   { h: 770, p: [[-330, 130, 260], [0, 190, 150, { bo: 1 }], [280, 430, 300], [0, 560, 150, { br: 1 }], [-280, 650, 260]], rings: [[60, 440]] },
 ];
-const SPEED = 400, JUMP = 930, GRAV = 2300, GRIP = 5, SHORT = 95, BALL = 42;
+const SPEED = 400, JUMP = 930, GRAV = 2300, GRIP = 5, SHORT = 95, HAUL = 110, BALL = 42;
 export default {
   id: 'rope', name: 'Lánc', cat: 'coop', kind: 'mászás', bg: '#241014', time: 0,
-  how: 'Egy láncon lógtok. A Fogás a talajon megtart, a levegőben megmarkolja a peremet vagy a gyűrűt. Fogás közben a kart felfelé tolva felhúzod a társad.',
+  how: 'Egy láncon lógtok. Told a kart felfelé, és lassan felhúzod a lejjebb lévő társad. A Fogás a talajon megtart, a levegőben megmarkolja a peremet vagy a gyűrűt.',
   pad: { kind: 'stick', a: 'Ugrás', b: 'Fogás' },
   create(g) {
     const n = g.P.length, LEN = clamp(760 / Math.max(1, n - 1), 190, 250), plats = [], rings = [], pend = [], cps = []; let y0 = 780;
@@ -25,7 +25,8 @@ export default {
     const TOP = y0, movers = plats.filter((q) => q.mv), link = Array(n - 1).fill(LEN); let ink = 1200, cam = 0, lives = 3 + n, cp = 0;
     const put = (p, k, q) => { Object.assign(p, { x: q.x + q.w / 2 + (k - (n - 1) / 2) * Math.min(110, (q.w - 80) / n), y: q.y - 34, vx: 0, vy: 0, ground: q, on: q.i, grab: null, grip: GRIP, stun: 0, air: 0, jb: 0, gc: 0 }); };
     g.P.forEach((p, k) => { p.r = 34; p.inv = 0; put(p, k, cps[0]); });
-    const firm = (p) => p.hold || p.grab, mates = (p) => [[p.i - 1, g.P[p.i - 1]], [p.i, g.P[p.i + 1]]].filter((q) => q[1]); // [láncszem, szomszéd]
+    const firm = (p) => p.hold || p.grab || p.brace, lifts = (p, o) => !o.grab && !o.hold && o.y > p.y + (o.ground ? 50 : 10), // kit lehet felhúzni
+      mates = (p) => [[p.i - 1, g.P[p.i - 1]], [p.i, g.P[p.i + 1]]].filter((q) => q[1]); // [láncszem, szomszéd]
     const jump = (p, v) => { p.vy = -v; p.ground = p.grab = null; p.jb = 0; p.air = 1; g.fx('jump', p.x, p.y + p.r, p.i); };
     /** Mit ér el a kéz: gyűrű vagy a gerenda alja, széle. */
     const reach = (p) => rings.find((q) => dist(p, q) < 66) || plats.find((q) => !q.gone && !q.bo && p.x > q.x - 46 && p.x < q.x + q.w + 46 && p.y > q.y - 12 && p.y < q.y + 66);
@@ -36,13 +37,14 @@ export default {
         const q = p.grab; p.grip -= dt * (1 + mates(p).filter(([, m]) => !m.ground && !m.grab).length * 0.4); p.air = 0;
         if (!p.in.b || p.grip <= 0 || q.gone || p.stun) { if (p.grip <= 0) { p.gc = 0.6; g.buzz(p, 120); } p.grab = null; }
         else if (p.jb) { jump(p, 880); p.gc = 0.3; p.vx = p.in.x * SPEED * 0.8; if (q.w && (p.x < q.x + 30 || p.x > q.x + q.w - 30)) p.vx = (p.x < q.x + q.w / 2 ? 1 : -1) * 260; }
-        else { if (q.w) { p.x = clamp(p.x + p.in.x * 150 * dt + (q.x - (q.px ?? q.x)), q.x - 20, q.x + q.w + 20); p.y = q.y + 40; } else { p.x = q.x; p.y = q.y + 38; } p.vx = p.vy = 0; p.hold = 0; return; }
+        else { if (q.w) { p.x = clamp(p.x + p.in.x * 150 * dt + (q.x - (q.px ?? q.x)), q.x - 20, q.x + q.w + 20); p.y = q.y + 40; } else { p.x = q.x; p.y = q.y + 38; } p.vx = p.vy = 0; p.hold = p.brace = 0; return; }
       }
       if (p.ground) p.grip = Math.min(GRIP, p.grip + dt * 4);
       p.hold = p.in.b && p.ground && !p.stun ? 1 : 0;
-      const ctl = p.stun || p.hold ? 0 : p.in.x;
+      p.brace = p.ground && !p.stun && p.in.y < -0.5 && Math.abs(p.in.x) < 0.6 && mates(p).some(([, m]) => lifts(p, m)) ? 1 : 0; // húzás közben megveti a lábát
+      const ctl = p.stun || p.hold || p.brace ? 0 : p.in.x;
       if (p.ground || !p.taut) p.vx += (ctl * SPEED - p.vx) * Math.min(1, (p.stun ? 1 : p.ground ? 14 : 7) * dt); else p.vx = (p.vx + ctl * 1100 * dt) * Math.exp(-0.35 * dt); // a láncon lógva hintázik
-      if (p.ground?.cv && !p.hold) p.x += p.ground.cv * dt;
+      if (p.ground?.cv && !p.hold && !p.brace) p.x += p.ground.cv * dt;
       p.air = p.ground ? 0 : p.air + dt;
       if (p.jb && !p.stun && !p.hold) { if (p.air < 0.1) jump(p, JUMP); else if (p.taut && !p.kick && mates(p).some(([, m]) => m.y < p.y - 40 && (firm(m) || m.ground))) { p.kick = 0.9; jump(p, 700); } } // lógva is el tud rúgni magát
       p.vy = Math.min(p.vy + GRAV * dt, 1200); const feet = p.y + p.r; p.x += p.vx * dt; p.y += p.vy * dt; p.ground = null;
@@ -52,10 +54,11 @@ export default {
     }
     const weight = (p) => (firm(p) ? 0 : p.ground ? 0.3 : 1);
     function chain(dt) {
-      for (let k = 0; k < n - 1; k++) { // húzás: aki szilárdan áll vagy fog, és felfelé tolja a kart; mászás: aki lóg, és felfelé tolja
-        const a = g.P[k], b = g.P[k + 1], pull = (p, o) => p.in.y < -0.5 && !o.ground && !o.grab && firm(p) && o.y > p.y - 10, climb = (p, o) => p.in.y < -0.5 && p.taut && !p.ground && !p.grab && o.y < p.y - 30 && (firm(o) || o.ground);
-        const lo = a.y > b.y ? a : b, hi = lo === a ? b : a, d = dist(a, b);
-        if (pull(hi, lo) || climb(lo, hi)) { link[k] = Math.max(SHORT, Math.min(link[k], d) - 240 * dt); if (link[k] <= SHORT + 2 && d < SHORT + 14) { jump(lo, 760); link[k] = LEN; lo.kick = 0.4; } } else link[k] = Math.min(LEN, link[k] + 300 * dt);
+      for (const p of g.P) p.pull = 0;
+      for (let k = 0; k < n - 1; k++) { // húzás: aki áll vagy fog, és felfelé tolja a kart, lassan felhúzza a lejjebb lévő szomszédját; mászás: aki lóg, és felfelé tolja
+        const a = g.P[k], b = g.P[k + 1], pull = (p, o) => (p.in.y < -0.5 && firm(p) && lifts(p, o) ? HAUL : 0), climb = (p, o) => p.in.y < -0.5 && p.taut && !p.ground && !p.grab && o.y < p.y - 30 && (firm(o) || o.ground);
+        const lo = a.y > b.y ? a : b, hi = lo === a ? b : a, d = dist(a, b), h = pull(hi, lo), v = h + (climb(lo, hi) ? HAUL : 0); if (h) hi.pull = 1;
+        if (v) { link[k] = Math.max(SHORT, Math.min(link[k], d) - v * dt); if (link[k] <= SHORT + 2 && d < SHORT + 14) { jump(lo, 760); link[k] = LEN; lo.kick = 0.4; } } else if (!firm(hi) || lo.ground || lo.grab) link[k] = Math.min(LEN, link[k] + 300 * dt); // amit behúzott, azt meg is tartja, amíg fog
       }
       for (const p of g.P) p.taut = 0;
       for (let it = 0; it < 6; it++) for (let k = 0; k < n - 1; k++) {
@@ -87,7 +90,7 @@ export default {
         g.P.forEach((p) => { p.score = Math.max(p.score, R((780 - p.y) / 10)); p.label = `${p.score} m`; });
         const done = g.P.filter((p) => p.ground && p.ground.y === TOP).length; if (done === n || (done && n > 2 && done >= n - 1)) { g.fx('goal', 800, TOP - 200); g.finish(true, `Feljutottatok ${R(g.t)} másodperc alatt, ${lives} élettel.`); }
       },
-      pl: (p) => ({ v: p.inv ? 1 : 0, h: p.hold ? 1 : p.grab ? 2 : 0, e: R(p.grip * 20) }),
+      pl: (p) => ({ v: p.inv ? 1 : 0, h: p.hold ? 1 : p.grab ? 2 : 0, u: p.pull ? 1 : 0, e: R(p.grip * 20) }),
       snap: () => ({ cam: R1(cam), ink: R1(ink), gone: plats.filter((q) => q.gone).map((q) => q.i), shake: plats.filter((q) => q.at && !q.gone).map((q) => q.i), mv: movers.map((q) => ({ i: q.i, x: R1(q.x), y: R1(q.y) })), pa: pend.map((w) => +w.a.toFixed(3)), ln: link.map(R), cp, hud: `${Math.max(0, lives)} élet` }),
       bot(p) {
         p.in.x = p.in.y = 0; const near = mates(p).map((q) => q[1]), hang = near.find((m) => !m.ground && !m.grab && m.y > p.y + 60 && m.taut), lag = near.some((m) => m.on < p.on - 1 || (m.on < p.on && dist(m, p) > LEN * 0.9));
