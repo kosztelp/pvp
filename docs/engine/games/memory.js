@@ -44,6 +44,7 @@ export function similarity(A, B) {
 const T = { look: 4, draw: 25, show: 20 }, ROUNDS = 4, REPLAY = 1.3;
 export default {
   id: 'memory', name: 'Memória', cat: 'vs', kind: 'kreatív', bg: '#08222b', time: 0,
+  replay: false,
   how: 'Pár másodpercig látod az ábrát, aztán fejből kell lerajzolnod. A rajzok csak a végén derülnek ki.',
   pad: { kind: 'memo' },
   create(g) {

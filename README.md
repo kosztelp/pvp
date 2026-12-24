@@ -39,6 +39,7 @@ Ezek szabadon keverhetők. A rajzos játékokban gépen egérrel, vagy a kurzort
 
 | Együtt | |
 |---|---|
+| **Óriásvadász** | Győzzétek le együtt az óriást, akinek mindig más a gyenge pontja. A piros jelzés mutatja, hova csap; vetődés közben semmi sem sebez. |
 | **Ostrom** | Védjétek meg a magot 5 hullámon át! Állj az elesett társad mellé, és feléled. |
 | **Lánc** | Egy láncon lógtok, alattatok emelkedik az izzó mélység. A Fogás megtart a talajon, a levegőben megmarkolja a peremet vagy a gyűrűt, a kart felfelé tolva pedig lassan felhúzod a lejjebb lévő társad. Nyolc pálya váltja egymást (Kohó, Jégbarlang, Óramű, Viharorom, Holdbázis, Ritmus, Dzsungel, Szerelősor), mindegyik más szabállyal, a szakaszaik mindig más sorrendben. |
 | **Mérnökök** | Mindenki a képernyő egy sávját kapja. Rajzoljatok síneket, és vezessétek célba a golyókat. Tizenkilenc pálya, játszmánként öt. |
@@ -56,11 +57,20 @@ Ezek szabadon keverhetők. A rajzos játékokban gépen egérrel, vagy a kurzort
 | Fénycsík | Nyílt mező, Magtömb, Kereszt, Sarokbástyák, Kapuk, Oszlopok |
 | Terület | Nyílt padló, Kereszt, Szobák, Oszlopcsarnok, Belső udvar |
 | Gombfoci | Klasszikus, Bóják, Négy bója, Kapusok, Körforgó |
+| Óriásvadász | Az Őr, Az Ikrek, Az Erőmű, A Féreg |
 | Ostrom | Nyílt tér, Négy oszlop, Kőgyűrű, Szoros, Hátország |
 
 **Kupa:** öt sorsolt versenymód, a helyezések pontot érnek.
 
 **Csavarok:** egyes menetekben meglepetésszabály jön: *Turbó* (gyorsabb tempó), *Áramszünet* (csak a játékosok fénye világít) vagy *Tükör* (fordított irányítás). A menüben kikapcsolható.
+
+## Visszajátszás
+
+Menet végén a nagy képernyő lassítva, közelről megmutatja a győztes utolsó pontját, közös játéknál a befejezést. A „Tovább” gomb átugorja. A Memória és a Mérnökök után nincs.
+
+## Fejlődés
+
+Minden menet tapasztalatot ad. A szintekkel öt új alak és hét fénycsóva nyílik meg, tizenkét kihívás pedig külön jutalmat ér. A karakterszerkesztő „Fejlődés” lapján látszik; telefonon a névre koppintva is megnyílik. Az adatok a játékos saját böngészőjében maradnak, ezért másik eszközön vagy a böngészőadatok törlése után elölről indul.
 
 ## Botok
 

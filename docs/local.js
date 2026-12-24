@@ -2,6 +2,7 @@
 import { randomArt, COLORS } from './art.js';
 import { far } from './editor.js';
 import { INK } from './render.js';
+import { profile, level, award } from './profile.js';
 const KB = { kb1: { l: ['KeyA'], r: ['KeyD'], u: ['KeyW'], d: ['KeyS'], a: ['KeyF', 'Space'], b: ['KeyG'], key: 'F', how: 'WASD + F G' }, kb2: { l: ['ArrowLeft'], r: ['ArrowRight'], u: ['ArrowUp'], d: ['ArrowDown'], a: ['Period', 'Enter', 'NumpadEnter'], b: ['Comma', 'ShiftRight'], key: '.', how: 'nyilak + . ,' } };
 const load = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* privát mód */ } };
 export const DRAWS = ['memo', 'wheel', 'strip'];
@@ -9,15 +10,17 @@ export const DRAWS = ['memo', 'wheel', 'strip'];
 export function makeLocal({ open, phase, changed, busy, next, onpad }) {
   const all = new Map(), down = new Set(), tapped = new Set(), hush = new Set(), padWas = new Map(), touch = { x: 0, y: 0, a: 0, b: 0 };
   function join(key) {
-    if (all.has(key)) return; const kept = load(`fl-${key}`), p = { key, id: null, c: 0, name: kept?.name || '', art: kept?.art || randomArt(), pad: null, token: null, sent: '', at: 0, was: 0, wasB: 0, live: null, lines: [], round: -1, cx: 0.5, cy: 0.5, mouse: false }; all.set(key, p); wire(p); changed();
+    if (all.has(key)) return; const kept = load(`fl-${key}`), p = { key, id: null, c: 0, name: kept?.name || '', art: kept?.art || randomArt(), pad: null, token: null, sent: '', at: 0, was: 0, wasB: 0, live: null, prof: profile(load(`fl-xp-${key}`)), lines: [], round: -1, cx: 0.5, cy: 0.5, mouse: false }; all.set(key, p); wire(p); changed();
   }
   function wire(p) {
-    const w = (p.ws = open()), hi = () => w.send(JSON.stringify({ m: 'join', token: p.token, name: p.name, art: p.art }));
+    const w = (p.ws = open()), hi = () => w.send(JSON.stringify({ m: 'join', token: p.token, name: p.name, art: p.art, rank: level(p.prof.xp).lv }));
     w.onmessage = (d) => { const m = JSON.parse(d); if (m.m === 'you') Object.assign(p, { id: m.id, c: m.c, token: m.token, name: m.name }), changed(); else if (m.m === 'pad') setPad(p, m.pad); else if (m.m === 'buzz') rumble(p, m.ms); else if (m.m === 'bye') { all.delete(p.key); changed(m.why); } };
     w.onclose = () => { if (all.get(p.key) === p) setTimeout(() => all.get(p.key) === p && wire(p), 1500); }; if (w.readyState === 1) hi(); else w.onopen = hi;
   }
   function leave(key) { const p = all.get(key); if (!p) return; all.delete(key); p.ws.send(JSON.stringify({ m: 'leave' })); setTimeout(() => p.ws.close(), 200); changed(); }
   function look(key, name, art) { const p = all.get(key); if (!p) return; p.name = name; p.art = art; save(`fl-${key}`, { name, art }); p.ws.send(JSON.stringify({ m: 'look', name, art })); changed(); }
+  /** Menet végén minden itt ülő játékos megkapja a jutalmát. Visszaadja: [név, mit kapott]. */
+  function reward(st) { const out = []; for (const p of all.values()) { const a = p.id !== null && award(p.prof, st, p.id); if (!a) continue; save(`fl-xp-${p.key}`, p.prof); if (a.up) p.ws.send(JSON.stringify({ m: 'rank', rank: a.lv })); out.push([p.name, a]); } return out; }
   function setPad(p, d) { if (p.pad?.kind !== d.kind) { p.live = null; p.lines = []; p.round = -1; p.cx = p.cy = 0.5; } if (d.kind === 'memo') { if (d.round !== p.round) { p.round = d.round; p.lines = []; } if (!d.on) p.live = null; } p.pad = d; changed(); }
   const gpad = (k) => navigator.getGamepads?.()[+k.slice(2)], rumble = (p, ms) => { if (p.key.startsWith('gp')) gpad(p.key)?.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: 0.7, weakMagnitude: 0.5 })?.catch?.(() => {}); else if (p.key === 'touch') navigator.vibrate?.(ms); };
 
@@ -78,5 +81,5 @@ export function makeLocal({ open, phase, changed, busy, next, onpad }) {
     const up = (e) => { const p = held.get(e.pointerId); if (!p) return; held.delete(e.pointerId); p.mouse = false; p.was = 0; if (p.pad && DRAWS.includes(p.pad.kind)) finish(p); else p.live = null; }; cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
   }
   const slots = () => [...(matchMedia('(pointer: coarse)').matches ? [] : Object.entries(KB)).map(([k, v]) => [k, v.key, v.how]), ...[...(navigator.getGamepads?.() || [])].filter((g) => g?.connected).map((g) => [`gp${g.index}`, 'A', `${g.index + 1}. kontroller`]), ...(matchMedia('(any-pointer: coarse)').matches ? [['touch', '+', 'érintőképernyő']] : [])];
-  return { all, next, join, leave, look, update, draw, pointer, slots, touch };
+  return { all, reward, next, join, leave, look, update, draw, pointer, slots, touch };
 }

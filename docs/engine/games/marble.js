@@ -31,6 +31,7 @@ export function level(k, flip) {
 const TL = 70, TIERS = [0, 1, 1, 2, 2]; // egy játék öt pálya, egyre nehezebbek
 export default {
   id: 'marble', name: 'Mérnökök', cat: 'coop', kind: 'építés', bg: '#0f1b2e', time: 0,
+  replay: false,
   how: 'Mindenki a képernyő egy sávját kapja. Rajzoljatok síneket, és vezessétek célba a golyókat. Játszmánként öt pálya, mindig mások.',
   pad: { kind: 'strip' },
   create(g) {

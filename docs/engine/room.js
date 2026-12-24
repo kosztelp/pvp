@@ -5,7 +5,7 @@ import { shuffle } from './lib.js';
 
 const NONAME = 'Névtelen';
 export const MAX_PLAYERS = 8, CUP_ROUNDS = 5;
-const DT = 1 / 60, INTRO = 6, RESULT = 14, GONE_MS = 45_000;
+const DT = 1 / 60, INTRO = 6, RESULT = 14, REPLAY = 5, GONE_MS = 45_000;
 const CUP_POINTS = [5, 3, 2, 1];
 const BOTS = ['Vektor', 'Nova', 'Orion', 'Kobalt', 'Ónix', 'Delta', 'Viper', 'Rubin', 'Titán', 'Echo'];
 const send = (ws, m) => { if (ws.readyState === 1) ws.send(typeof m === 'string' ? m : JSON.stringify(m)); };
@@ -16,7 +16,7 @@ export const MENU = ['cup', ...GAMES.map((g) => g.id), 'random'];
 export class Room {
   constructor(code) {
     this.code = code; this.players = []; this.screens = new Set(); this.phase = 'lobby'; this.left = 0; this.acc = 0; this.n = 0;
-    this.cup = null; this.result = null; this.lastUsed = Date.now(); this.seq = 1; this.sel = 'sumo'; this.twists = true; this.twist = null; this.paused = false; this.botLv = 1; this.mkLobby();
+    this.cup = null; this.result = null; this.lastUsed = Date.now(); this.seq = 1; this.sel = 'sumo'; this.twists = true; this.twist = null; this.paused = false; this.botLv = 1; this.runs = 0; this.mkLobby();
   }
   get cap() { return this.players.find((p) => !p.bot && p.ws)?.id ?? null; }
   hooks() { const f = (k) => (id, v) => { const p = this.players.find((q) => q.id === id); if (p?.ws) send(p.ws, k(v)); }; return { boss: (id) => id === this.cap, nav: (d) => { this.sel = MENU[(MENU.indexOf(this.sel) + d + MENU.length) % MENU.length]; this.sync(); }, launch: () => this.launch(), buzz: f((ms) => ({ m: 'buzz', ms })), pad: f((pad) => ({ m: 'pad', pad })) }; }
@@ -28,7 +28,7 @@ export class Room {
     for (const p of this.players) send(ws, { m: 'art', id: p.id, art: p.art });
     send(ws, this.state()); send(ws, this.scene());
   }
-  join(ws, { token, name, art }) {
+  join(ws, { token, name, art, rank }) {
     this.lastUsed = Date.now();
     let p = typeof token === 'string' && token ? this.players.find((q) => q.token === token) : null;
     if (p) { if (p.ws && p.ws !== ws) { send(p.ws, { m: 'bye', why: 'Ezt a játékost egy másik ablakban nyitottad meg.' }); p.ws.player = null; p.ws.close(); } p.ws = ws; }
@@ -36,7 +36,7 @@ export class Room {
       if (this.players.length >= MAX_PLAYERS) { const b = this.players.findLast((q) => q.bot); if (!b || this.phase !== 'lobby') return send(ws, { m: 'bye', why: 'Tele van a szoba (8 játékos fér bele).' }); this.drop(b); }
       p = this.make({ bot: false, name: cleanName(name), art: cleanArt(art) || randomArt() }); p.ws = ws; p.token = [...crypto.getRandomValues(new Uint8Array(12))].map((b) => b.toString(16).padStart(2, '0')).join('');
     }
-    ws.player = p; p.lost = 0;
+    ws.player = p; p.lost = 0; p.rank = cleanRank(rank);
     send(ws, { m: 'you', id: p.id, c: p.c, token: p.token, name: p.name, art: p.art, code: this.code, games: catalog }); this.sync(); this.sendPad(p); return p;
   }
   make({ bot, name, art }) {
@@ -51,7 +51,7 @@ export class Room {
   }
   addBot() {
     if (this.players.length >= MAX_PLAYERS) return null;
-    const free = BOTS.filter((n) => !this.players.some((p) => p.name === n)); return this.make({ bot: true, name: shuffle(free)[0], art: randomArt() });
+    const free = BOTS.filter((n) => !this.players.some((p) => p.name === n)); return this.make({ bot: true, name: shuffle(free)[0], art: randomArt(Math.random, true) });
   }
   close(ws) { this.screens.delete(ws); this.lastUsed = Date.now(); const p = ws.player; if (p && p.ws === ws) { p.ws = null; p.lost = Date.now(); const m = this.match.P.find((q) => q.id === p.id); if (m) m.in = { x: 0, y: 0, a: 0, b: 0 }; this.sync(); } }
 
@@ -59,6 +59,7 @@ export class Room {
   onPlayer(ws, m) {
     const p = ws.player; if (!p) return;
     if (m.m === 'in') { if (this.phase !== 'intro') this.match.input(p.id, m); if (this.paused) for (const q of this.match.P) q.hit.a = q.hit.b = 0; return; } // szünetben a gombnyomás nem gyűlik, de az elengedés számít
+    if (m.m === 'rank') { p.rank = cleanRank(m.rank); return this.sync(); }
     if (m.m === 'look') { p.name = cleanName(m.name); const a = cleanArt(m.art); if (a) { p.art = a; this.toScreens({ m: 'art', id: p.id, art: a }); } return this.sync(); }
     if (m.m === 'leave') { p.ws = null; ws.player = null; if (this.phase === 'lobby') this.drop(p); else p.lost = 1; return this.sync(); }
     if (m.m === 'cmd') { if (p.id === this.cap) this.cmd(m); return; }
@@ -78,7 +79,7 @@ export class Room {
     } else if (m.c === 'quit') this.toLobby();
     else if (m.c === 'pause' || m.c === 'resume') { const v = m.c === 'pause'; if (v !== this.paused) { this.paused = v; this.sync(); } }
     else if (m.c === 'restart') { if (this.phase === 'intro' || this.phase === 'play') this.start(this.match.def); }
-    else if (m.c === 'next' && this.phase === 'result') this.next();
+    else if (m.c === 'next' && this.phase === 'result') { if (this.left > RESULT) { this.left = RESULT; this.sync(); } else this.next(); } // előbb a visszajátszást ugorja át
     else if (m.c === 'next' && this.phase === 'podium') this.toLobby();
   }
 
@@ -92,9 +93,9 @@ export class Room {
     this.match = new Match(def, list, this.hooks(), this.twist); this.matchIds = list.map((p) => p.id); this.sync(); this.toScreens(this.scene()); this.players.forEach((p) => this.sendPad(p));
   }
   end() {
-    const { match } = this, coop = match.def.cat === 'coop'; this.phase = 'result'; this.left = RESULT;
+    const { match } = this, coop = match.def.cat === 'coop'; this.phase = 'result'; this.left = RESULT + (match.def.replay === false ? 0 : REPLAY);
     const rank = match.ranking().map((r) => { const pts = coop ? (match.win ? 3 : 0) : CUP_POINTS[r.place - 1] ?? 0; const p = this.players.find((q) => q.id === r.id); if (p) { p.pts += pts; if (this.cup) p.cup += pts; } return { ...r, pts }; });
-    this.result = { coop, win: match.win, note: match.note, rank }; this.sync(); this.players.forEach((p) => this.sendPad(p));
+    this.result = { key: `${this.code}-${Date.now().toString(36)}-${++this.runs}`, map: match.game.init?.()?.map?.id ?? null, coop, win: match.win, note: match.note, rank }; this.sync(); this.players.forEach((p) => this.sendPad(p));
   }
   next() {
     if (!this.cup) return this.toLobby();
@@ -113,8 +114,8 @@ export class Room {
     send(p.ws, { m: 'pad', pad });
   }
   state() {
-    return { m: 'st', phase: this.phase, paused: this.paused, cap: this.cap, game: this.match.def.id, left: Math.ceil(this.left), sel: this.sel, twists: this.twists, twist: this.twist && [this.twist, ...TWISTS[this.twist]], ids: this.matchIds, result: this.result,
-      cup: this.cup && { n: this.cup.n + 1, of: this.cup.list.length }, players: this.players.map((p) => ({ id: p.id, name: p.name, c: p.c, bot: p.bot, lv: p.lv, on: p.bot || !!p.ws, pts: p.pts, cup: p.cup })) };
+    return { m: 'st', phase: this.phase, paused: this.paused, cap: this.cap, game: this.match.def.id, left: Math.ceil(this.left), sel: this.sel, twists: this.twists, twist: this.twist && [this.twist, ...TWISTS[this.twist]], ids: this.matchIds, result: this.result, replay: this.phase === 'result' && this.left > RESULT,
+      cup: this.cup && { n: this.cup.n + 1, of: this.cup.list.length }, players: this.players.map((p) => ({ id: p.id, name: p.name, c: p.c, bot: p.bot, lv: p.lv, rank: p.rank ?? 1, on: p.bot || !!p.ws, pts: p.pts, cup: p.cup })) };
   }
   scene() { return { m: 'scene', game: this.match.def.id, ids: this.matchIds, init: this.match.game.init?.() ?? {} }; }
   toScreens(m) { const s = JSON.stringify(m); for (const w of this.screens) send(w, s); }
@@ -127,11 +128,12 @@ export class Room {
     while (this.acc >= DT) {
       this.acc -= DT; this.n++;
       if (this.phase === 'lobby' || this.phase === 'play') this.match.step(DT);
-      else { this.left -= DT; if (this.left <= 0) { if (this.phase === 'intro') { this.phase = 'play'; this.sync(); } else if (this.phase === 'result') this.next(); else this.toLobby(); } }
+      else { const rep = this.phase === 'result' && this.left > RESULT; this.left -= DT; if (rep && this.left <= RESULT) { this.left = RESULT; this.sync(); } if (this.left <= 0) { if (this.phase === 'intro') { this.phase = 'play'; this.sync(); } else if (this.phase === 'result') this.next(); else this.toLobby(); } }
       if (this.n % 2 === 0 && this.phase !== 'result' && this.phase !== 'podium') this.toScreens({ m: 's', k: this.n, ...this.match.snap() });
       if (this.phase === 'play' && this.match.done) { this.toScreens({ m: 's', k: this.n, ...this.match.snap() }); this.end(); }
       if (this.n % 300 === 0 && this.phase === 'lobby') { const k = this.players.length; this.sweep(); if (k !== this.players.length) this.sync(); }
     }
   }
 }
+const cleanRank = (v) => (Number.isInteger(v) && v > 0 && v < 100 ? v : 1);
 export const cleanName = (s) => (typeof s === 'string' ? s.replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, 12) : '') || NONAME;

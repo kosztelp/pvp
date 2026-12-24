@@ -1,12 +1,14 @@
 import { drawArt, strokeLines, COLORS } from './art.js';
 import { makeEditor, sketch, far } from './editor.js';
 import { dial, cleanCode } from './net.js';
+import { profile, level, award } from './profile.js';
+import { gainText } from './gain.js';
 import { keepAwake } from './awake.js';
 import { zoom, noZoom } from './zoom.js';
 const $ = (s) => document.querySelector(s), load = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* privát mód */ } };
 const show = (id) => ['link', 'enter', 'edit', 'pad'].forEach((k) => ($(`#${k}`).hidden = k !== id));
 let ws, code = cleanCode(new URLSearchParams(location.search).get('szoba')), color = 0, me = null, st = null, games = [], pad = null, stop = false, wantJoin = false;
-let name = load('fl-name') || '', art = load('fl-art') || { s: 0, l: [] };
+let prof = profile(load('fl-xp')), gain = null, name = load('fl-name') || '', art = load('fl-art') || { s: 0, l: [] };
 const token = () => load(`fl-t-${code}`), send = (m) => ws?.readyState === 1 && ws.send(JSON.stringify(m));
 
 let tries = 0, since = 0, last = null;
@@ -29,11 +31,11 @@ function connect() {
   w.onmessage = (d) => { if (ws === w) on(JSON.parse(d)); };
   w.onclose = (why) => { if (stop || ws !== w) return; tries++; last = w; if (why === 'nincs' && (!me || tries > 15)) { net(''); me = null; wantJoin = false; return enter(token() ? 'Ez a szoba most nincs nyitva. Fut a játék a nagy képernyőn?' : 'Nincs ilyen szoba. Nézd meg még egyszer a kódot!'); } if (me) net(WHY[why] || 'Megszakadt a kapcsolat, újrapróbálom…'); else { show('link'); if (why === 'böngésző') net(WHY[why]); } setTimeout(() => ws === w && connect(), 1500); };
 }
-const join = () => { wantJoin = true; send({ m: 'join', token: token(), name, art }); };
+const join = () => { wantJoin = true; send({ m: 'join', token: token(), name, art, rank: level(prof.xp).lv }); };
 function on(m) {
   if (m.m === 'peek') { color = m.c; edit(); }
   else if (m.m === 'you') { me = m.id; color = m.c; games = m.games; name = m.name; art = m.art; save(`fl-t-${code}`, m.token); history.replaceState(null, '', `?szoba=${code}`); head(); show('pad'); }
-  else if (m.m === 'st') { st = m; status(); } else if (m.m === 'pad') setPad(m.pad); else if (m.m === 'buzz') navigator.vibrate?.(m.ms);
+  else if (m.m === 'st') { st = m; reward(); status(); } else if (m.m === 'pad') setPad(m.pad); else if (m.m === 'buzz') navigator.vibrate?.(m.ms);
   else if (m.m === 'bye') { stop = true; if (me) net(m.why); else { show('link'); $('#lt').textContent = m.why; $('#ls').textContent = ''; $('#lh').hidden = true; $('#link').classList.add('done'); } }
 }
 $('#lb').onclick = () => { tries = 0; $('#link').hidden = true; const w = ws; ws = null; w?.close(); connect(); };
@@ -43,9 +45,11 @@ $('#enter form').onsubmit = (e) => { e.preventDefault(); code = cleanCode($('#co
 
 // --- karakterrajzoló ---
 const ed = makeEditor((n, a) => { name = n; art = a; save('fl-name', name); save('fl-art', art); if (me) { send({ m: 'look', name, art }); head(); show('pad'); } else join(); });
-function edit() { show('edit'); ed.open(name, art, COLORS[color], me ? 'Kész' : 'Beszállok'); }
-function head() { $('#nm').textContent = name; $('#pad').style.setProperty('--c', COLORS[color]); const c = $('#me').getContext('2d'); c.setTransform(0.6, 0, 0, 0.6, 0, 0); c.clearRect(0, 0, 200, 200); drawArt(c, art, COLORS[color]); }
-$('#redraw').onclick = () => { release(); edit(); };
+function edit(at) { show('edit'); ed.open(name, art, COLORS[color], me ? 'Kész' : 'Beszállok', prof, at); }
+function head() { { const i = document.createElement('i'); i.textContent = `${level(prof.xp).lv}. szint`; $('#nm').replaceChildren(name, i); } $('#pad').style.setProperty('--c', COLORS[color]); const c = $('#me').getContext('2d'); c.setTransform(0.6, 0, 0, 0.6, 0, 0); c.clearRect(0, 0, 200, 200); drawArt(c, art, COLORS[color]); }
+$('#redraw').onclick = () => { release(); edit(); }; for (const q of ['#me', '#nm']) $(q).onclick = () => { if (st?.phase === 'lobby') { release(); edit('style'); } };
+/** Menet és kupa végén a jutalom; a telefonon marad elmentve. */
+function reward() { if (st.phase !== 'result' && st.phase !== 'podium') { gain = null; return; } const a = award(prof, st, me); if (!a) return; gain = a; save('fl-xp', prof); head(); if (a.up) send({ m: 'rank', rank: a.lv }); }
 
 // --- állapot, menü ---
 function status() {
@@ -62,9 +66,9 @@ function menu() {
   sec('Egész estés', [['cup', 'Kupa', { c: 'cup' }], ['random', 'Véletlen', { c: 'random' }]]); sec('Egymás ellen', of('vs')); sec('Együtt', of('coop')); sec('Botok', [['', 'Új bot', { c: 'bot+' }, 1], ['', 'Bot el', { c: 'bot-' }, 1], ...st.players.filter((p) => p.bot).map((p) => ['', `${p.name}: ${['könnyű', 'közepes', 'nehéz'][p.lv]}`, { c: 'level', id: p.id }, 1])]);
 }
 function waitText() {
-  if (pad?.kind !== 'wait' || !st) return; const [h, p] = [$('#wait h2'), $('#wait p')]; if (pad.why === 'late') { h.textContent = 'Te jössz a következőben'; p.textContent = 'Most megy egy menet.'; return; }
+  if (pad?.kind !== 'wait' || !st) return; const [h, p] = [$('#wait h2'), $('#wait p')]; if (pad.why === 'late') { h.textContent = 'Te jössz a következőben'; p.textContent = 'Most megy egy menet.'; $('#gain').replaceChildren(); return; } if (st.replay) { h.textContent = 'Visszajátszás'; p.textContent = 'Nézd a nagy képernyőt!'; $('#gain').replaceChildren(); return; } $('#gain').replaceChildren(...(gain ? gainText(gain) : []).map((t, i) => { const e = document.createElement(i ? 'span' : 'b'); e.textContent = t; return e; }));
   if (st.phase === 'podium') { const l = [...st.players].sort((a, b) => b.cup - a.cup), y = st.players.find((q) => q.id === me); h.textContent = `${l.findIndex((q) => q.cup === y?.cup) + 1}. hely a kupán`; p.textContent = `${y?.cup ?? 0} pontot gyűjtöttél.`; return; }
-  const r = st.result, x = r?.rank.find((q) => q.id === me); if (!r) return; h.textContent = r.coop ? (r.win ? 'Megcsináltátok' : 'Elbuktatok') : !x ? 'Vége a menetnek' : x.place === 1 ? 'Nyertél' : `${x.place}. hely`; p.textContent = r.coop ? r.note : x ? `Eredmény: ${x.label}${x.pts ? `, +${x.pts} pont` : ''}` : '';
+  const r = st.result, x = r?.rank.find((q) => q.id === me); if (!r) return; h.textContent = r.coop ? (r.win ? 'Megcsináltátok' : 'Elbuktatok') : !x ? 'Vége a menetnek' : r.rank.length > 1 && r.rank.every((q) => q.place === 1) ? 'Döntetlen' : x.place === 1 ? 'Nyertél' : `${x.place}. hely`; p.textContent = r.coop ? r.note : x ? `Eredmény: ${x.label}${x.pts ? `, +${x.pts} pont` : ''}` : '';
 }
 
 /** A menüben csak a választó játékos léptet és indít, a többiek jelezni tudnak. */

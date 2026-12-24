@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { Match } from '../docs/engine/match.js';
 import { byId } from '../docs/engine/games/index.js';
 import { route, crosses } from '../docs/engine/lib.js';
-const IDS = ['sumo', 'brawl', 'shooter', 'bomb', 'curve', 'paint', 'soccer', 'horde', 'wheel', 'rope'];
+const IDS = ['sumo', 'brawl', 'shooter', 'bomb', 'curve', 'paint', 'soccer', 'horde', 'wheel', 'rope', 'boss'];
 const MAPS = Object.fromEntries(await Promise.all(IDS.map(async (id) => [id, (await import(`../docs/engine/games/${id === 'rope' ? 'rope-maps' : id}.js`)).MAPS])));
 const mk = (id, map, n, bot = false) => new Match({ ...byId[id], map }, Array.from({ length: n }, (_, i) => ({ id: i, bot }))), rect = (p, [x, y, w, h]) => Math.hypot(p.x - Math.max(x, Math.min(x + w, p.x)), p.y - Math.max(y, Math.min(y + h, p.y)));
 for (const id of IDS) test(`${id}: minden pálya sorra kerül, ismétlés nélkül, névvel és leírással`, () => {

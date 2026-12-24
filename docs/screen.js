@@ -10,6 +10,7 @@ import { byId } from './engine/games/index.js';
 import { serve } from './engine/hub.js';
 import { makeLocal } from './local.js';
 import { makeEditor } from './editor.js';
+import { gainText } from './gain.js';
 
 const $ = (s) => document.querySelector(s), el = (t, c, s) => { const e = document.createElement(t); if (c) e.className = c; if (s !== undefined) e.textContent = s; return e; };
 const phoneScreen = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600;
@@ -59,22 +60,43 @@ function on(m) {
   if (m.m === 'room') { games = m.games; if (guest) info = { url: m.url, qr: m.qr }; showCode(m.code); tiles(); if (st) slots(); }
   else if (m.m === 'art') { setArt(m.id, m.art); shown = 0; if (st) ui(); }
   else if (m.m === 'st') { const old = st?.phase; st = m; ui(old); }
-  else if (m.m === 'scene') { gameId = m.game; ids = m.ids; cur = null; parts = []; demo = null; forget(); if (gameId === 'lobby') { R = null; wantDemo(); return; } R = RENDER[gameId]; R.init?.(m.init, G); const mp = m.init?.map; if (mp?.name) { const t = $('#intro .map'); t.hidden = false; t.replaceChildren(el('b', '', `Pálya: ${mp.name}`), el('span', '', mp.hint)); } }
+  else if (m.m === 'scene') { gameId = m.game; ids = m.ids; cur = null; parts = []; demo = null; forget(); rep = null; tape = []; marks = []; first = m.init && structuredClone(m.init); if (gameId === 'lobby') { R = null; wantDemo(); return; } R = RENDER[gameId]; R.init?.(m.init, G); const mp = m.init?.map; if (mp?.name) { const t = $('#intro .map'); t.hidden = false; t.replaceChildren(el('b', '', `Pálya: ${mp.name}`), el('span', '', mp.hint)); } }
   else if (m.m === 'bye') note(m.why);
 }
 function snap(s) {
   if (gameId === 'lobby') { for (const p of s.p) $(`#squad [data-i="${p.i}"]`)?.classList.toggle('ping', !!p.wv); for (const e of s.ev) sfx(e[0]); return; }
-  if (!R) return; push(s); for (const e of s.ev) fx(e); hud(s);
+  if (!R) return; push(s); if (st?.phase === 'play') record(s); for (const e of s.ev) fx(e); hud(s);
 }
 let buf = [], clock = 0;
 function push(s) { R.snap?.(s, G); if (!cur) buf = []; cur = s; at = performance.now(); if (buf.length && buf.at(-1).k >= s.k) buf.pop(); buf.push(s); if (buf.length > 12) buf.shift(); }
+
+// --- visszajátszás: a győztes utolsó pontja, vagy közös játéknál a befejezés, lassítva ---
+let tape = [], marks = [], first = null, rep = null, seen = '';
+const PRE = 60, POST = 14, LANES = ['wheel', 'rope'];
+/** Aki rajzol a pályára (csík, festék), annál az egész menet kell az újrarajzoláshoz; a többinél elég a vége. */
+function record(s) {
+  const old = tape.at(-1); if (old && s.k <= old.k) return; tape.push(s); if (tape.length > (R.snap ? 9000 : 80)) tape.shift(); for (const m of marks) if (m?.more > 0) { m.snaps.push(s); m.more--; }
+  if (old) s.s.forEach((v, i) => { if (v !== old.s[i]) marks[i] = { snaps: tape.slice(-PRE), more: POST }; });
+}
+function startReplay() {
+  const r = st.result, top = r.rank.filter((x) => x.place === 1), i = r.coop ? -1 : top.map((x) => ids.indexOf(x.id)).filter((q) => marks[q]).sort((a, b) => marks[b].snaps.at(-1).k - marks[a].snaps.at(-1).k)[0] ?? ids.indexOf(top[0].id), clip = (i >= 0 && marks[i]?.snaps) || tape.slice(-PRE - POST); if (!R || clip.length < 20) return false;
+  try { if (R.snap && first) { R.init?.(structuredClone(first), G); for (const s of tape) { if (s.k >= clip[0].k) break; R.snap(s, G); } } } catch (e) { console.error(e); return false; }
+  const loud = clip.flatMap((s) => s.ev).filter((e) => ['goal', 'boom', 'splash', 'splat'].includes(e[0]) && e[1] > -900).at(-1); forget(); parts = []; shake = kick = 0; rep = { clip, i, loud, j: 0, k: clip[0].k, z: 1, x: 800, y: 450 }; R.snap?.(clip[0], G); $('#rep span').textContent = i >= 0 && gameId !== 'soccer' ? G.who(i)?.name ?? '' : ''; return true;
+}
+function stopReplay() { if (!rep) return; const { clip, j } = rep, k = clip[j].k; rep = null; forget(); parts = []; try { if (R?.snap) for (const s of tape) if (s.k > k) R.snap(s, G); } catch (e) { console.error(e); } }
+function replayFrame(dt) {
+  const c = rep.clip, end = c.at(-1).k, part = (rep.k - c[0].k) / (end - c[0].k); rep.k = Math.min(end, rep.k + dt * 60 * (part < 0.6 ? 0.7 : 0.36));
+  while (rep.j + 1 < c.length && c[rep.j + 1].k <= rep.k) { const s = c[++rep.j]; R.snap?.(s, G); for (const e of s.ev) fx(e); }
+  const a = c[rep.j], b = c[rep.j + 1], s = b ? between(a, b, (rep.k - a.k) / (b.k - a.k)) : a, who = s.p[rep.i], ev = rep.loud, p = gameId === 'soccer' ? s.o[0] : who && ev ? { x: (who.x + ev[1]) / 2, y: (who.y + ev[2]) / 2 } : who, far2 = who && ev && p !== s.o?.[0] ? Math.hypot(who.x - ev[1], (who.y - ev[2]) * 1.8) : 0, zoomTo = Math.max(1, Math.min(1.5, 1250 / (far2 + 250))); // a győztes és a döntő esemény is látsszon
+  if (p && !LANES.includes(gameId)) { const e = Math.min(1, dt * 2.6), q = (v, lo, hi) => Math.max(lo, Math.min(hi, v)); rep.z += (zoomTo - rep.z) * e; rep.x += (q(p.x, 0, 1600) - rep.x) * e * 1.6; rep.y += (q(p.y, 0, 900) - rep.y) * e * 1.6; const z = rep.z, e2 = Math.min(1, (z - 1) * 4); ctx.translate(q(800 - rep.x * z, 1600 - 1600 * z, 0), q(450 - rep.y * z, 900 - 900 * z - 70 * e2, 70 * e2)); ctx.scale(z, z); } return s;
+}
 
 // --- a menü mögött élőben futó bemutató, csak ezen a képernyőn ---
 let demo = null, demoT = 0;
 const CAST = [0, 1, 2, 3].map((i) => ({ id: `demo${i}`, name: '', c: i, bot: true }));
 function startDemo(id) {
   try {
-    CAST.forEach((p) => setArt(p.id, randomArt())); const m = new Match(byId[id], CAST); for (let i = 0; i < 150 && !m.done; i++) m.step(1 / 60);
+    CAST.forEach((p) => setArt(p.id, randomArt(Math.random, true))); const m = new Match(byId[id], CAST); for (let i = 0; i < 150 && !m.done; i++) m.step(1 / 60);
     forget(); parts = []; cur = null; demo = { id, m, acc: 0, n: 0, end: performance.now() + (id === st.sel ? 40000 : 9000) }; R = RENDER[id]; R.init?.(m.game.init?.() ?? {}, G); push({ ...m.snap(), k: 0 });
   } catch (e) { demo = null; R = null; console.error(e); }
 }
@@ -88,7 +110,7 @@ function runDemo(dt) {
 
 // --- menü ---
 const EXTRA = { cup: { name: 'Kupa', how: 'Öt sorsolt menet egymás ellen. Minden helyezés pontot ér, a végén egy bajnok marad.' }, random: { name: 'Véletlen', how: 'Bízd a sorsra, melyik módot kapjátok.' } };
-const KIND = { harc: 'Harc', verseny: 'Verseny', ügyesség: 'Ügyesség', csapat: 'Két csapat', kreatív: 'Rajzolás', túlélés: 'Közös túlélés', mászás: 'Közös mászás', építés: 'Közös építés' };
+const KIND = { harc: 'Harc', verseny: 'Verseny', ügyesség: 'Ügyesség', csapat: 'Két csapat', kreatív: 'Rajzolás', túlélés: 'Közös túlélés', mászás: 'Közös mászás', építés: 'Közös építés', óriás: 'Közös csata' };
 const item = (id) => EXTRA[id] ?? games.find((g) => g.id === id), order = () => ['cup', ...games.map((g) => g.id), 'random'];
 const launch = () => { if (!st.players.length) return hint('Előbb szállj be billentyűvel, kontrollerrel vagy telefonnal.'); const s = st.sel; cmd(EXTRA[s] ? s : 'start', s); };
 const nav = (d) => { const o = order(); cmd('sel', o[(o.indexOf(st.sel) + d + o.length) % o.length]); sfx('tick'); };
@@ -99,16 +121,16 @@ function menu() {
   const g = item(st.sel); $('#kind').textContent = KIND[g.kind] ?? (st.sel === 'cup' ? 'Bajnokság' : 'Bármi jöhet'); $('#how').textContent = g.how; $('#tw').setAttribute('aria-checked', st.twists); const bots = st.players.filter((p) => p.bot).length; $('#bn').textContent = bots; $('[data-c="bot-"]').disabled = !bots; $('[data-c="bot+"]').disabled = st.players.length >= 8; wantDemo();
 }
 let hintT; const hint = (s) => { clearTimeout(hintT); $('#hint').textContent = s; hintT = setTimeout(() => ($('#hint').textContent = ''), 4000); };
-let lastN = -1, introAt = 0;
+let lastN = -1, introAt = 0, shownKey = '';
 function ui(old) {
-  const ph = st.phase; document.body.dataset.phase = ph; $('#lobby').hidden = ph !== 'lobby'; $('#hud').hidden = ph === 'lobby'; $('#intro').hidden = ph !== 'intro'; $('#result').hidden = ph !== 'result' && ph !== 'podium'; setMood(ph === 'play' ? 'play' : 'lobby');
+  const ph = st.phase; document.body.dataset.phase = ph; $('#lobby').hidden = ph !== 'lobby'; $('#hud').hidden = ph === 'lobby'; $('#intro').hidden = ph !== 'intro'; if (ph === 'result' && st.replay && seen !== st.result.key) { seen = st.result.key; startReplay(); } if (!st.replay) stopReplay(); $('#rep').hidden = !rep; $('#result').hidden = (ph !== 'result' && ph !== 'podium') || !!rep; setMood(ph === 'play' ? 'play' : 'lobby');
   const g = games.find((q) => q.id === st.game); if (ph === 'lobby') { menu(); slots(); }
   if (ph === 'intro' && old !== 'intro') {
     const b = $('#intro'); b.classList.remove('out'); b.querySelector('h2').textContent = g.name; b.querySelector('.how').textContent = g.how; const c = b.querySelector('.ctl'); c.replaceChildren();
     if (g.pad.kind === 'stick') { for (const [k, v] of [['A', g.pad.a], ['B', g.pad.b]]) if (v) { const s = el('span'); s.append(el('b', '', k), v); c.append(s); } } else c.append(el('span', '', 'Rajzolj telefonon ujjal, gépen egérrel, vagy a kurzorral az A gombot nyomva tartva.'));
     b.querySelector('.map').hidden = true; const t = b.querySelector('.twist'); t.hidden = !st.twist; if (st.twist) t.replaceChildren(el('b', '', `Csavar: ${st.twist[1]}`), el('span', '', st.twist[2])); introAt = performance.now() - (6 - st.left) * 1000; lastN = -1; if (old) sfx('drop');
   }
-  touchUi(); syncMenu(); if (ph !== 'lobby') { chips(); if (cur && gameId === st.game) hud(cur); } if (ph === 'result' && old !== 'result') { sfx('goal'); result(g); } if (ph === 'podium' && old !== 'podium') podium(); if (ph === 'play' && old === 'intro') { sfx('go'); kick = 0.05; }
+  touchUi(); syncMenu(); if (ph !== 'lobby') { chips(); if (cur && gameId === st.game) hud(cur); } if (ph === 'result' && !rep && shownKey !== st.result.key) { shownKey = st.result.key; sfx('goal'); result(g); } if (ph === 'podium' && old !== 'podium') podium(); if (ph === 'play' && old === 'intro') { sfx('go'); kick = 0.05; }
 }
 function chips() {
   const mk = (p, i) => { const c = el('div', `chip${p?.on ? '' : ' off'}`); c.style.setProperty('--c', COLORS[p?.c ?? 0]); c.dataset.i = i; const d = el('div'); d.append(el('b', '', '0'), el('small', '', p?.name ?? '–')); c.append(avatar(p?.id, p?.c ?? 0, 128), d); return c; };
@@ -121,7 +143,7 @@ function hud(s) {
 }
 const row = (p, a, b, c) => { const li = el('li'); li.style.setProperty('--c', COLORS[p?.c ?? 0]); li.append(el('span', 'pl', a), avatar(p?.id, p?.c ?? 0, 160), el('span', 'nm', p?.name ?? '–'), el('span', 'sc', b), el('span', 'pt', c)); return li; };
 function sheet(title, note, rows, foot, star) {
-  const b = $('#result'), ol = el('ol'), f = el('div', 'foot'), n = el('button', 'cta', 'Tovább'); ol.append(...rows); ol.style.setProperty('--h', `${rows.length > 6 ? 58 : rows.length > 4 ? 68 : 80}px`); n.onclick = () => cmd('next'); f.append(n, el('span', '', foot));
+  const b = $('#result'), ol = el('ol'), f = el('div', 'foot'), n = el('button', 'cta', 'Tovább'); ol.append(...rows); ol.style.setProperty('--h', `${rows.length > 6 ? 58 : rows.length > 4 ? 68 : 80}px`); n.onclick = () => cmd('next'); f.append(n, el('span', '', foot)); const got = local.reward(st); for (const [who, a] of got.slice(0, 2)) f.append(el('em', '', `${got.length > 1 ? `${who}: ` : ''}${gainText(a).slice(0, got.length > 1 ? 1 : 3).join('. ').replaceAll('!.', '!')}`));
   b.replaceChildren(el('h2', title.length > 22 ? 'long' : '', title)); if (note) b.append(el('p', 'note', note)); b.append(ol, f); if (star) { const h = el('div', 'hero'); h.style.setProperty('--c', COLORS[star.c]); h.append(avatar(star.id, star.c, 1000)); b.append(h); }
 }
 function result(g) {
@@ -152,13 +174,16 @@ const mix = (a, b, t) => { if (!a) return b; const o = { ...b }; if (Math.abs(b.
 function blend(dt) {
   const now = cur.k + Math.min(4, (performance.now() - at) * 0.06), off = now - (guest && gameId !== 'lobby' ? 5 : 2.8) - clock; clock += Math.abs(off) > 12 ? off : dt * 60 + (off - dt * 60) * Math.min(1, dt * 5);
   let i = buf.length - 1; while (i > 0 && buf[i - 1].k > clock) i--; const b = buf[i], a = buf[i - 1]; if (!a) return b;
-  const t = Math.max(0, Math.min(1, (clock - a.k) / (b.k - a.k))), s = { ...b }; s.p = b.p.map((p, j) => mix(a.p[j], p, t)); for (const q of ['o', 'e']) if (b[q]) { const m = new Map(a[q]?.map((v) => [v.i, v])); s[q] = b[q].map((v) => mix(m.get(v.i), v, t)); } for (const q of ['cam', 'ink', 'R']) if (b[q] !== undefined && a[q] !== undefined) s[q] = a[q] + (b[q] - a[q]) * t; return s;
+  return between(a, b, Math.max(0, Math.min(1, (clock - a.k) / (b.k - a.k))));
+}
+function between(a, b, t) {
+  const s = { ...b }; s.p = b.p.map((p, j) => mix(a.p[j], p, t)); for (const q of ['o', 'e']) if (b[q]) { const m = new Map(a[q]?.map((v) => [v.i, v])); s[q] = b[q].map((v) => mix(m.get(v.i), v, t)); } for (const q of ['cam', 'ink', 'R']) if (b[q] !== undefined && a[q] !== undefined) s[q] = a[q] + (b[q] - a[q]) * t; return s;
 }
 let last = performance.now();
 function loop(t) {
   requestAnimationFrame(loop); if (st?.paused) introAt += t - last; const dt = Math.max(0, Math.min(0.05, (t - last) / 1000)); last = t; const z = cv.width / 1600; ctx.setTransform(z, 0, 0, z, 0, 0); ctx.fillStyle = '#07090d'; ctx.fillRect(0, 0, 1600, 900); if (st) local.update(); if (gameId === 'lobby') runDemo(dt); if (!cur || !R || !st) return; beginFrame(t);
   if (shake > 0.5) { ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake); shake *= Math.exp(-dt * 9); } if (kick > 0.001) { const k = 1 + kick; ctx.translate(800, 450); ctx.scale(k, k); ctx.translate(-800, -450); kick *= Math.exp(-dt * 6); }
-  ctx.save(); try { const s = blend(dt); R.draw(ctx, G, s); if (st.phase === 'play' && st.twist?.[0] === 'dark') blackout(ctx, s); if (st.phase === 'play') local.draw(ctx, area); } catch (e) { if (!shown++) console.error(e); } ctx.restore(); drawParts(dt); if (++ambN % 6 === 0 && root.clientWidth / root.clientHeight > 1.64) amb.drawImage(cv, 0, 0, 16, 9); // a pálya színe kitölti a széleket
+  ctx.save(); let cam = null; try { const s = rep ? replayFrame(st.paused ? 0 : dt) : blend(dt); if (rep) cam = ctx.getTransform(); R.draw(ctx, G, s); if (st.phase === 'play' && st.twist?.[0] === 'dark') blackout(ctx, s); if (st.phase === 'play') local.draw(ctx, area); } catch (e) { if (!shown++) console.error(e); } ctx.restore(); if (cam) { ctx.save(); ctx.setTransform(cam); drawParts(dt * 0.6); ctx.restore(); } else drawParts(dt); if (++ambN % 6 === 0 && root.clientWidth / root.clientHeight > 1.64) amb.drawImage(cv, 0, 0, 16, 9); // a pálya színe kitölti a széleket
   if (st.phase === 'intro') { const n = Math.max(1, Math.ceil(6 - (performance.now() - introAt) / 1000)); if (n !== lastN) { lastN = n; $('#intro .n').textContent = n; $('#intro').classList.toggle('out', n <= 1); if (n <= 3) sfx('count'); } }
 }
 
@@ -210,9 +235,9 @@ const LEVELS = ['Könnyű', 'Közepes', 'Nehéz'];
 function slots() {
   if (!games.length || !st) return; const mine = new Map([...local.all.values()].filter((p) => p.id !== null).map((p) => [p.id, p.key]));
   const team = st.players.map((p) => {
-    const k = mine.get(p.id), d = el('div', `man${p.on ? '' : ' off'}`), e = el(k || p.bot ? 'button' : 'div', 'face'); d.dataset.i = st.ids.indexOf(p.id); d.style.setProperty('--c', COLORS[p.c]); e.append(avatar(p.id, p.c, 200), el('b', '', p.name), el('small', '', p.id === st.cap ? 'választ' : k ? 'átrajzolás' : p.bot ? '' : p.on ? 'telefon' : 'kilépett')); d.append(e);
+    const k = mine.get(p.id), d = el('div', `man${p.on ? '' : ' off'}`), e = el(k || p.bot ? 'button' : 'div', 'face'); d.dataset.i = st.ids.indexOf(p.id); d.style.setProperty('--c', COLORS[p.c]); e.append(avatar(p.id, p.c, 200), el('b', '', p.name), el('small', '', p.id === st.cap ? 'választ' : p.bot ? '' : p.on ? `${p.rank}. szint` : 'kilépett')); d.append(e);
     if (p.bot) { const t = LEVELS[p.lv], s = e.querySelector('small'); s.className = 'lv'; s.dataset.lv = p.lv; s.append(el('i'), el('i'), el('i'), t); e.title = 'Kattints az erősséghez'; e.setAttribute('aria-label', `${p.name}, bot, erősség: ${t}. Kattintásra változik.`); e.onclick = () => { cmd('level', p.id); sfx('tick'); }; }
-    if (k) { const lp = local.all.get(k); e.onclick = () => { editing = k; ed.open(lp.name, lp.art, COLORS[lp.c], 'Kész'); $('#edit').showModal(); }; const x = el('button', 'x', '×'); x.setAttribute('aria-label', `${p.name} kiszáll`); x.onclick = () => local.leave(k); d.append(x); } return d;
+    if (k) { e.title = 'Átrajzolás és fejlődés'; const lp = local.all.get(k); e.onclick = () => { editing = k; ed.open(lp.name, lp.art, COLORS[lp.c], 'Kész', lp.prof); $('#edit').showModal(); }; const x = el('button', 'x', '×'); x.setAttribute('aria-label', `${p.name} kiszáll`); x.onclick = () => local.leave(k); d.append(x); } return d;
   });
   const list = local.slots(), free = list.filter(([k]) => !local.all.has(k)).map(([k, key, how]) => { const b = el('button', 'join'); b.append(el('b', '', key), el('span', '', 'Beszállás'), el('small', '', how)); b.onclick = () => local.join(k); return b; });
   $('#squad').replaceChildren(...team, ...(st.players.filter((p) => !p.bot).length < 8 ? free.slice(0, Math.max(0, 9 - team.length)) : []));
