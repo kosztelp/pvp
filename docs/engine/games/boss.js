@@ -1,4 +1,4 @@
-import { about, mapPicker, moveTop, keepIn, bump, unit, rand, nearest, dist, steer, angDiff, clamp, TAU, R, R1, luck, pick } from '../lib.js';
+import { about, mapPicker, moveTop, keepIn, bump, unit, rand, nearest, dist, steer, angDiff, lockOn, leadAt, clamp, TAU, R, R1, luck, pick } from '../lib.js';
 const HP = 4, TIME = 240;
 /** Minden óriásnak más a gyenge pontja. hp: életerő egy játékosra; több játékosnál arányosan nő. */
 export const MAPS = [
@@ -79,8 +79,8 @@ export default {
           if (p.hit.b && !p.dc) { const l = Math.hypot(p.in.x, p.in.y) > 0.2, [x, y] = l ? unit(p.in.x, p.in.y) : [Math.cos(p.dir), Math.sin(p.dir)]; p.vx += x * 950; p.vy += y * 950; p.dc = 1; p.inv = Math.max(p.inv, 0.42); g.fx('dash', p.x, p.y, p.i); }
           keepIn(p);
           if (p.in.a || p.hit.a) { // magától céloz: arra, ami közel van és nagyjából a menetirányba esik
-            const live = es.filter((e) => e.hp > 0 && e.x > 0 && !(e.k === 'mag' && closed())), t = live.map((e) => [e, dist(p, e) - e.r + Math.abs(angDiff(p.dir, Math.atan2(e.y - p.y, e.x - p.x))) * 90 + (e.k === 'test' ? 260 : 0) - (e.stun > 0 ? 300 : 0) - (e.k === 'm' && dist(p, e) < 260 ? 200 : 0)]).sort((a, b) => a[1] - b[1])[0]?.[0];
-            if (t) { const f = dist(p, t) / 1050; p.dir = Math.atan2(t.y + t.vy * f - p.y, t.x + t.vx * f - p.x); if (!p.cd) { bs.push({ i: id++, o: p, x: p.x + Math.cos(p.dir) * 40, y: p.y + Math.sin(p.dir) * 40, vx: Math.cos(p.dir) * 1050, vy: Math.sin(p.dir) * 1050, r: 11, life: 1.3 }); p.cd = 0.2; g.fx('shot', p.x, p.y, p.i); } }
+            const t = lockOn(p, es.filter((e) => e.hp > 0 && e.x > 0 && !(e.k === 'mag' && closed())), { extra: (e) => (e.k === 'test' ? 260 : 0) - (e.stun > 0 ? 300 : 0) - (e.k === 'm' && dist(p, e) < 260 ? 200 : 0) });
+            if (t) { p.dir = leadAt(p, t, 1050); if (!p.cd) { bs.push({ i: id++, o: p, x: p.x + Math.cos(p.dir) * 40, y: p.y + Math.sin(p.dir) * 40, vx: Math.cos(p.dir) * 1050, vy: Math.sin(p.dir) * 1050, r: 11, life: 1.3 }); p.cd = 0.2; g.fx('shot', p.x, p.y, p.i); } }
           }
         }
         for (const e of es) {

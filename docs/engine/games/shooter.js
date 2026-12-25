@@ -1,6 +1,6 @@
-import { moveTop, keepIn, circleRect, segDist, bump, unit, rand, about, mapPicker, pick, nearest, dist, angDiff, steer, clamp, R, R1, luck } from '../lib.js';
+import { moveTop, keepIn, circleRect, segDist, bump, unit, rand, about, mapPicker, pick, nearest, dist, angDiff, lockOn, crosses, steer, clamp, R, R1, luck } from '../lib.js';
 const C = 100, SPEED = 470, LIFE = 2.7, TURN = 15; // a lövedék elől ki lehet térni
-const STEEL = 9;
+const STEEL = 9, CONE = 1.05; // ennyire térhet el a célzás a húzás irányától (60 fok)
 /** #: három találattól széttörik, @: acél, mindig megmarad. */
 export const MAPS = [
   { id: 'kapuk', name: 'Kapuk', hint: 'A középső fedezékből két oldalra lehet lőni.', rows: ['................', '..@#........#@..', '..#..........#..', '......@..@......', '....#..##..#....', '......@..@......', '..#..........#..', '..@#........#@..', '................'] },
@@ -15,7 +15,7 @@ export const MAPS = [
 const nextMap = mapPicker(MAPS);
 export default {
   id: 'shooter', name: 'Tűzpárbaj', cat: 'vs', kind: 'harc', bg: '#1b2028', time: 90,
-  how: 'Három találat, és vége. A világos fedezékek széttörnek, az acél megmarad, a lövedék egyszer lepattan.',
+  how: 'Három találat, és vége. A világos fedezékek széttörnek, az acél megmarad, a lövedék egyszer lepattan. Lövéskor magától céloz arra, amerre húzod.',
   pad: { kind: 'stick', a: 'Lövés', b: 'Vetődés' },
   create(g) {
     const map = nextMap(g), walls = []; let bullets = [], items = [], id = 1, nextItem = 5;
@@ -33,13 +33,11 @@ export default {
         for (const p of g.P) {
           for (const k of ['inv', 'cd', 'dcd', 'tri', 'big']) p[k] = Math.max(0, p[k] - dt);
           if (p.dead > 0) { p.dead -= dt; if (p.dead <= 0) spawn(p); continue; }
-          const from = p.dir; moveTop(p, dt, { acc: 2350, drag: 5.4 }); p.dir = from + clamp(angDiff(from, p.dir), -TURN * dt, TURN * dt); // puhább indulás, fékezés és fordulás
+          const from = p.dir; moveTop(p, dt, { acc: 2350, drag: 5.4 }); const aim = p.in.a || p.hit.a ? lockOn(p, g.P.filter((q) => q !== p && !(q.dead > 0) && !live.some((w) => crosses(p.x, p.y, q.x, q.y, [w.x, w.y, w.w, w.h], 9))), { cone: CONE, pull: 260 }) : null; if (aim) p.dir = Math.atan2(aim.y - p.y, aim.x - p.x); p.dir = from + clamp(angDiff(from, p.dir), -TURN * dt, TURN * dt); // puhább indulás, fékezés és fordulás
           if (p.hit.b && !p.dcd) { const [x, y] = unit(p.in.x, p.in.y, Math.cos(p.dir), Math.sin(p.dir)); p.vx += x * 950; p.vy += y * 950; p.dcd = 1.4; p.inv = Math.max(p.inv, 0.22); g.fx('dash', p.x, p.y, p.i); }
           keepIn(p); for (const w of live) circleRect(p, w);
           if ((p.in.a || p.hit.a) && !p.cd) {
-            let a = p.dir; // enyhe célzássegéd
-            const e = g.P.filter((q) => q !== p && !(q.dead > 0)).map((q) => angDiff(a, Math.atan2(q.y - p.y, q.x - p.x))).sort((x, y) => Math.abs(x) - Math.abs(y))[0];
-            if (e !== undefined && Math.abs(e) < 0.3) a += e * 0.6;
+            const a = (aim ? Math.atan2(aim.y - p.y, aim.x - p.x) : p.dir) + (p.bot ? rand(-1, 1) * [0.34, 0.16, 0.05][p.lv] : 0); // oda céloz, ahol az ellenfél most van: aki mozog, kitérhet
             for (const o of p.tri ? [-0.22, 0, 0.22] : [0]) bullets.push({ i: id++, o: p, x: p.x + Math.cos(a + o) * 40, y: p.y + Math.sin(a + o) * 40, vx: Math.cos(a + o) * SPEED, vy: Math.sin(a + o) * SPEED, r: p.big ? 20 : 9, n: 1, life: LIFE });
             p.cd = 0.42; g.fx('shot', p.x, p.y, p.i);
           }

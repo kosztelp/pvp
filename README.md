@@ -28,7 +28,7 @@ Ezek szabadon keverhetők. A rajzos játékokban gépen egérrel, vagy a kurzort
 |---|---|
 | **Perem** | Lökd le a többieket a jégről. A tábla közben egyre kisebb. |
 | **Kiütés** | Minél sérültebb az ellenfél, annál messzebb repül az ütéstől. 100% a legtöbb. A falról el lehet rugaszkodni. |
-| **Tűzpárbaj** | Három találat, és vége. A világos fedezékek széttörnek, az acél megmarad, a lövedék egyszer lepattan. |
+| **Tűzpárbaj** | Három találat, és vége. A világos fedezékek széttörnek, az acél megmarad, a lövedék egyszer lepattan. Lövéskor magától céloz arra, amerre húzod. |
 | **Detonátor** | Ketyeg. Érj hozzá valakihez, és add tovább, mielőtt nálad robban. |
 | **Nagydíj** | 3-4 kör. Arra mész, amerre a kart húzod. A turbó visszatölt, az olaj megpörget. Annyi sáv van, ahány versenyző (2-4). |
 | **Terep** | A kis kerék gyorsabb, a nagy átjut az akadályokon. Rajzolj újat menet közben, ahogy változik a terep. |
@@ -40,7 +40,7 @@ Ezek szabadon keverhetők. A rajzos játékokban gépen egérrel, vagy a kurzort
 | Együtt | |
 |---|---|
 | **Óriásvadász** | Győzzétek le együtt az óriást, akinek mindig más a gyenge pontja. A piros jelzés mutatja, hova csap; vetődés közben semmi sem sebez. |
-| **Ostrom** | Védjétek meg a magot 5 hullámon át! Állj az elesett társad mellé, és feléled. |
+| **Ostrom** | Védjétek meg a magot 5 hullámon át! Állj az elesett társad mellé, és feléled. Lövéskor magától céloz arra, amerre húzod. |
 | **Lánc** | Egy láncon lógtok, alattatok emelkedik az izzó mélység. A Fogás megtart a talajon, a levegőben megmarkolja a peremet vagy a gyűrűt, a kart felfelé tolva pedig lassan felhúzod a lejjebb lévő társad. Nyolc pálya váltja egymást (Kohó, Jégbarlang, Óramű, Viharorom, Holdbázis, Ritmus, Dzsungel, Szerelősor), mindegyik más szabállyal, a szakaszaik mindig más sorrendben. |
 | **Mérnökök** | Mindenki a képernyő egy sávját kapja. Rajzoljatok síneket, és vezessétek célba a golyókat. Tizenkilenc pálya, játszmánként öt. |
 

@@ -17,6 +17,14 @@ export const unit = (x, y, dx = 1, dy = 0) => { const l = Math.hypot(x, y); retu
 export const luck = (p, c) => Math.random() < c * [0.4, 1, 2.4][p.lv ?? 1];
 export const steer = (p, x, y, k = 1) => { const [a, b] = unit(x - p.x, y - p.y, 0, 0); p.in.x = a * k; p.in.y = b * k; };
 
+/** Célzás lövés közben: az az ellenfél, aki közel van, és nagyjából arra, amerre a kart húzzák. `cone`: ennél jobban nem tér el a húzás irányától; `extra`: módonkénti módosító (kisebb = fontosabb). */
+export function lockOn(p, list, { cone = Infinity, pull = 90, extra } = {}) {
+  const from = Math.hypot(p.in.x, p.in.y) > 0.25 ? Math.atan2(p.in.y, p.in.x) : p.dir; let best = null, bs = Infinity;
+  for (const e of list) { const off = Math.abs(angDiff(from, Math.atan2(e.y - p.y, e.x - p.x))); if (off > cone) continue; const s = dist(p, e) - e.r + off * pull + (extra?.(e) ?? 0); if (s < bs) { bs = s; best = e; } } return best;
+}
+/** A cél iránya, a mozgását is beleszámítva `v` sebességű lövedéknél. */
+export const leadAt = (p, t, v) => { const f = dist(p, t) / v; return Math.atan2(t.y + t.vy * f - p.y, t.x + t.vx * f - p.x); };
+
 /** Felülnézetes mozgás csúszással; a nézési irányt is frissíti. */
 export function moveTop(p, dt, { acc = 2600, drag = 6, on = true } = {}) {
   if (on) {

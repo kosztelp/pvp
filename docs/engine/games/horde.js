@@ -1,5 +1,5 @@
-import { about, mapPicker, pick, moveTop, keepIn, bump, unit, rand, nearest, dist, steer, angDiff, TAU, R, R1, luck } from '../lib.js';
-const K = { s: { hp: 2, r: 28, v: 95 }, f: { hp: 1, r: 22, v: 185 }, t: { hp: 9, r: 50, v: 60 }, b: { hp: 55, r: 95, v: 37 } };
+import { about, mapPicker, pick, moveTop, keepIn, bump, unit, rand, nearest, dist, steer, lockOn, leadAt, segDist, TAU, R, R1, luck } from '../lib.js';
+const K = { s: { hp: 2, r: 28, v: 112 }, f: { hp: 1, r: 22, v: 205 }, t: { hp: 11, r: 50, v: 70 }, b: { hp: 85, r: 95, v: 42 } };
 const WAVES = 5;
 /** posts: oszlop [x, y, sugár], a lövést is megfogja; side: honnan jönnek (0 bal, 1 jobb, 2 fent, 3 lent). */
 export const MAPS = [
@@ -12,12 +12,12 @@ export const MAPS = [
 const nextMap = mapPicker(MAPS);
 export default {
   id: 'horde', name: 'Ostrom', cat: 'coop', kind: 'túlélés', bg: '#1b1326', time: 0,
-  how: `Védjétek meg a magot ${WAVES} hullámon át! Állj az elesett társad mellé, és feléled.`,
+  how: `Védjétek meg a magot ${WAVES} hullámon át! Állj az elesett társad mellé, és feléled. Lövéskor magától céloz arra, amerre húzod.`,
   pad: { kind: 'stick', a: 'Lövés', b: 'Vetődés' },
   create(g) {
     const n = g.P.length, map = nextMap(g), posts = map.posts, side = map.side ?? [0, 1, 2, 3], heart = { x: 800, y: 450, r: 60, hp: 15 }; let wave = 0, queue = [], es = [], bs = [], id = 1, wait = 1.5, sp = 0, kills = 0;
     g.P.forEach((p, i) => { Object.assign(p, { r: 36, x: 800 + Math.cos((i / n) * TAU) * 190, y: 450 + Math.sin((i / n) * TAU) * 190, hp: 4, down: 0, rev: 0, cd: 0, dc: 0, inv: 0 }); });
-    const next = () => { wave++; const k = Math.round((5 + wave * 3.5) * (0.55 + 0.4 * n)); queue = Array.from({ length: k }, () => { const r = Math.random(); return wave > 2 && r < 0.12 ? 't' : wave > 1 && r < 0.42 ? 'f' : 's'; }); if (wave === WAVES) queue.splice(Math.floor(k / 3), 0, 'b'); g.fx('alarm', 800, 450); };
+    const next = () => { wave++; const k = Math.round((5 + wave * 3.5) * (0.6 + 0.72 * n)); queue = Array.from({ length: k }, () => { const r = Math.random(); return wave > 2 && r < 0.12 ? 't' : wave > 1 && r < 0.42 ? 'f' : 's'; }); if (wave === WAVES) queue.splice(Math.floor(k / 3), 0, 'b'); g.fx('alarm', 800, 450); };
     const spawn = (k) => { const s = pick(side), d = K[k]; es.push({ i: id++, k, r: d.r, hp: k === 'b' ? d.hp * (0.5 + 0.5 * n) : d.hp, x: s === 0 ? -60 : s === 1 ? 1660 : rand(1600), y: s === 2 ? -60 : s === 3 ? 960 : rand(900), vx: 0, vy: 0, hit: 0 }); };
     const up = () => g.P.filter((p) => !p.down);
     const block = (o, e) => { for (const [x, y, r] of posts) bump(o, { x, y, vx: 0, vy: 0, r }, e, 1, 1e6); };
@@ -25,14 +25,15 @@ export default {
       init: () => ({ map: about(map), posts }),
       step(dt) {
         if (!queue.length && !es.length) { if (wave >= WAVES) return g.finish(true, `Megvédtétek a magot, ${kills} támadó esett el.`); if ((wait -= dt) <= 0) { next(); wait = 3; g.P.forEach((p) => { p.hp = Math.min(4, p.hp + 2); if (p.down) { p.down = 0; p.inv = 2; } }); } }
-        if (queue.length && (sp -= dt) <= 0) { spawn(queue.pop()); sp = Math.max(0.18, 0.95 - wave * 0.08 - n * 0.07); }
+        if (queue.length && (sp -= dt) <= 0) { spawn(queue.pop()); sp = Math.max(0.09, (0.95 - wave * 0.08) / (0.75 + 0.42 * n)); }
         for (const p of g.P) {
           for (const k of ['cd', 'dc', 'inv']) p[k] = Math.max(0, p[k] - dt);
           if (p.down) { const h = up().some((q) => dist(p, q) < 105); p.rev = h ? p.rev + dt / 2 : n === 1 ? p.rev + dt / 5 : Math.max(0, p.rev - dt / 4); if (p.rev >= 1) { p.down = 0; p.hp = 3; p.inv = 2; g.fx('pick', p.x, p.y, p.i); } continue; }
           moveTop(p, dt, { acc: 2500, drag: 6.5 });
           if (p.hit.b && !p.dc) { const [x, y] = unit(p.in.x, p.in.y, Math.cos(p.dir), Math.sin(p.dir)); p.vx += x * 950; p.vy += y * 950; p.dc = 1.2; p.inv = Math.max(p.inv, 0.3); g.fx('dash', p.x, p.y, p.i); }
           keepIn(p); block(p, 0.1); bump(p, heart, 0.1, 1, 1e6); heart.x = 800; heart.y = 450; heart.vx = heart.vy = 0;
-          if ((p.in.a || p.hit.a) && !p.cd) { let a = p.dir; const c = es.map((e) => [angDiff(a, Math.atan2(e.y - p.y, e.x - p.x)), dist(p, e)]).filter((q) => Math.abs(q[0]) < 0.45 && q[1] < 800).sort((x, y) => x[1] - y[1])[0]; if (c) a += c[0]; bs.push({ i: id++, o: p, x: p.x + Math.cos(a) * 40, y: p.y + Math.sin(a) * 40, vx: Math.cos(a) * 1000, vy: Math.sin(a) * 1000, r: 12, life: 1.1 }); p.cd = 0.2; g.fx('shot', p.x, p.y, p.i); }
+          if (p.in.a || p.hit.a) { const t = lockOn(p, es.filter((e) => e.x > -20 && e.x < 1620 && e.y > -20 && e.y < 920 && !posts.some(([x, y, r]) => segDist(x, y, [p.x, p.y, e.x, e.y]) < r + 8)), { extra: (e) => (dist(e, heart) < 260 ? -150 : 0) }); if (t) p.dir = leadAt(p, t, 1000); } // magától céloz: aki közel van, és amerre húzzák
+          if ((p.in.a || p.hit.a) && !p.cd) { const a = p.dir; bs.push({ i: id++, o: p, x: p.x + Math.cos(a) * 40, y: p.y + Math.sin(a) * 40, vx: Math.cos(a) * 1000, vy: Math.sin(a) * 1000, r: 12, life: 1.1 }); p.cd = 0.2; g.fx('shot', p.x, p.y, p.i); }
         }
         for (const e of es) {
           const d = K[e.k], prey = nearest(e, up()), t = prey && (e.k === 'f' || dist(e, prey) < 230) ? prey : heart, [u, v] = unit(t.x - e.x, t.y - e.y); let x = u, y = v;
